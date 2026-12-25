@@ -4,53 +4,60 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Dare Media Downloader V3.0.3.1 – Autor: Darko Tadić"
-        Width="1180" Height="780"
-        MinWidth="940" MinHeight="640"
+        Title="{Binding Loc[AppWindowTitle]}"
+        Width="1220" Height="790"
+        MinWidth="960" MinHeight="650"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource AppBgBrush}"
-        AutomationProperties.Name="Dare Media Downloader verzija 3.0.3.1, glavni prozor"
+        AutomationProperties.Name="{Binding Loc[AppWindowTitle]}"
         PreviewKeyDown="Window_PreviewKeyDown"
         Loaded="Window_Loaded">
 
     <DockPanel LastChildFill="True">
 
-        <!-- Accessible Top Menu Bar (Alt key navigation) -->
+        <!-- Accessible Top Menu Bar (100% localized) -->
         <Menu DockPanel.Dock="Top" Background="#FFFFFF" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="0,0,0,1" Padding="4,2"
-              AutomationProperties.Name="Glavni meni">
+              AutomationProperties.Name="{Binding Loc[MenuProgram]}">
             <MenuItem Header="{Binding Loc[MenuProgram]}">
-                <MenuItem Header="1. Početna (Ctrl+1)" Click="MenuGoTab_Click" Tag="0"/>
-                <MenuItem Header="2. Pretraživanje (Ctrl+2)" Click="MenuGoTab_Click" Tag="1"/>
-                <MenuItem Header="6. Preuzimanja (Ctrl+6)" Click="MenuGoTab_Click" Tag="5"/>
-                <MenuItem Header="Statistika (Ctrl+0)" Click="MenuGoTab_Click" Tag="9"/>
+                <MenuItem Header="{Binding Loc[TabHome]}" Click="MenuGoTab_Click" Tag="0"/>
+                <MenuItem Header="{Binding Loc[TabSearch]}" Click="MenuGoTab_Click" Tag="1"/>
+                <MenuItem Header="{Binding Loc[TabDownloads]}" Click="MenuGoTab_Click" Tag="5"/>
+                <MenuItem Header="{Binding Loc[TabUpdates]}" Click="MenuGoTab_Click" Tag="8"/>
+                <MenuItem Header="{Binding Loc[TabChangelog]}" Click="MenuGoTab_Click" Tag="9"/>
+                <MenuItem Header="{Binding Loc[TabStats]}" Click="MenuGoTab_Click" Tag="10"/>
                 <Separator/>
                 <MenuItem Header="{Binding Loc[MenuOpenFolder]}" Command="{Binding OpenDownloadsRootCommand}"/>
+                <MenuItem Header="{Binding Loc[MenuLicense]}" Command="{Binding OpenLicenseWindowCommand}"/>
                 <Separator/>
                 <MenuItem Header="{Binding Loc[MenuExit]}" Click="MenuExit_Click"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[MenuTabs]}">
-                <MenuItem Header="1. Početna (Ctrl+1)" Click="MenuGoTab_Click" Tag="0"/>
-                <MenuItem Header="2. Pretraživanje (Ctrl+2)" Click="MenuGoTab_Click" Tag="1"/>
-                <MenuItem Header="3. Audio (Ctrl+3)" Click="MenuGoTab_Click" Tag="2"/>
-                <MenuItem Header="4. Video (Ctrl+4)" Click="MenuGoTab_Click" Tag="3"/>
-                <MenuItem Header="5. Plejliste (Ctrl+5)" Click="MenuGoTab_Click" Tag="4"/>
-                <MenuItem Header="6. Preuzimanja (Ctrl+6)" Click="MenuGoTab_Click" Tag="5"/>
-                <MenuItem Header="7. Istorija (Ctrl+7)" Click="MenuGoTab_Click" Tag="6"/>
-                <MenuItem Header="8. Podešavanja (Ctrl+8)" Click="MenuGoTab_Click" Tag="7"/>
-                <MenuItem Header="9. Pomoć i informacije (Ctrl+9)" Click="MenuGoTab_Click" Tag="8"/>
-                <MenuItem Header="Statistika (Ctrl+0)" Click="MenuGoTab_Click" Tag="9"/>
+                <MenuItem Header="{Binding Loc[TabHome]}" Click="MenuGoTab_Click" Tag="0"/>
+                <MenuItem Header="{Binding Loc[TabSearch]}" Click="MenuGoTab_Click" Tag="1"/>
+                <MenuItem Header="{Binding Loc[TabAudio]}" Click="MenuGoTab_Click" Tag="2"/>
+                <MenuItem Header="{Binding Loc[TabVideo]}" Click="MenuGoTab_Click" Tag="3"/>
+                <MenuItem Header="{Binding Loc[TabPlaylists]}" Click="MenuGoTab_Click" Tag="4"/>
+                <MenuItem Header="{Binding Loc[TabDownloads]}" Click="MenuGoTab_Click" Tag="5"/>
+                <MenuItem Header="{Binding Loc[TabHistory]}" Click="MenuGoTab_Click" Tag="6"/>
+                <MenuItem Header="{Binding Loc[TabSettings]}" Click="MenuGoTab_Click" Tag="7"/>
+                <MenuItem Header="{Binding Loc[TabUpdates]}" Click="MenuGoTab_Click" Tag="8"/>
+                <MenuItem Header="{Binding Loc[TabChangelog]}" Click="MenuGoTab_Click" Tag="9"/>
+                <MenuItem Header="{Binding Loc[TabStats]}" Click="MenuGoTab_Click" Tag="10"/>
+                <MenuItem Header="{Binding Loc[TabHelp]}" Click="MenuGoTab_Click" Tag="11"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[MenuTools]}">
                 <MenuItem Header="{Binding Loc[MenuCheckUpdates]}" Command="{Binding CheckAppUpdatesCommand}"/>
                 <MenuItem Header="{Binding Loc[MenuUpdateYtDlp]}" Command="{Binding UpdateYtDlpCommand}"/>
                 <MenuItem Header="{Binding Loc[MenuRefreshStats]}" Command="{Binding RefreshStatsCommand}"/>
                 <Separator/>
-                <MenuItem Header="8. Podešavanja (Ctrl+8)" Click="MenuGoTab_Click" Tag="7"/>
+                <MenuItem Header="{Binding Loc[TabSettings]}" Click="MenuGoTab_Click" Tag="7"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[MenuHelp]}">
-                <MenuItem Header="Pomoć i prečice na tastaturi (F1)" Click="MenuGoTab_Click" Tag="8"/>
-                <MenuItem Header="Statistika izdanja (Ctrl+0)" Click="MenuGoTab_Click" Tag="9"/>
-                <MenuItem Header="Otvori GitHub repozitorijum" Command="{Binding OpenGitHubRepoCommand}"/>
+                <MenuItem Header="{Binding Loc[TabHelp]}" Click="MenuGoTab_Click" Tag="11"/>
+                <MenuItem Header="{Binding Loc[TabChangelog]}" Click="MenuGoTab_Click" Tag="9"/>
+                <MenuItem Header="{Binding Loc[TabStats]}" Click="MenuGoTab_Click" Tag="10"/>
+                <MenuItem Header="{Binding Loc[MenuLicense]}" Command="{Binding OpenLicenseWindowCommand}"/>
+                <MenuItem Header="{Binding Loc[MenuOpenRepo]}" Command="{Binding OpenGitHubRepoCommand}"/>
             </MenuItem>
         </Menu>
 
@@ -67,42 +74,41 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="{Binding Loc[BtnQuickSearch]}" Click="FocusSearchButton_Click" Style="{StaticResource AccentButtonStyle}"
-                            AutomationProperties.Name="Otvori pretragu sadržaja" AutomationProperties.HelpText="Prečica Ctrl+F"/>
+                            AutomationProperties.Name="{Binding Loc[BtnQuickSearch]}"/>
                     <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenDownloadsRootCommand}"
-                            AutomationProperties.Name="Otvori podrazumevani folder za preuzimanje"/>
+                            AutomationProperties.Name="{Binding Loc[BtnOpenFolder]}"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Accessible Status Bar with UI Automation Live Region for NVDA / JAWS / Narrator -->
+        <!-- Accessible Status Bar with UI Automation Live Region -->
         <StatusBar DockPanel.Dock="Bottom" Background="#E2E8F0" Padding="10,4" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="0,1,0,0">
             <StatusBarItem HorizontalAlignment="Stretch">
                 <TextBlock x:Name="LiveStatusTextBlock"
                            Text="{Binding StatusMessage}"
                            FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"
-                           AutomationProperties.Name="Statusna poruka"
+                           AutomationProperties.Name="Status"
                            AutomationProperties.LiveSetting="Polite"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0} | V3.0.3.1'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0} | v4.0'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
             </StatusBarItem>
         </StatusBar>
 
-        <!-- Main TabControl: 9 Core Tabs + Statistics Section -->
+        <!-- Main 12-Tab Accessible Interface (100% localized) -->
         <TabControl x:Name="MainTabControl"
                     SelectedIndex="{Binding SelectedTabIndex}"
                     Margin="12"
                     Background="White"
                     BorderBrush="{StaticResource BorderBrushLight}"
-                    AutomationProperties.Name="Glavne kartice programa">
+                    AutomationProperties.Name="{Binding Loc[MenuTabs]}">
 
-            <!-- TAB 1: POČETNA -->
-            <TabItem Header="{Binding Loc[TabHome]}" AutomationProperties.Name="Početna, kartica 1, prečica Ctrl+1">
+            <!-- TAB 1: HOME -->
+            <TabItem Header="{Binding Loc[TabHome]}" AutomationProperties.Name="{Binding Loc[TabHome]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
-                    <StackPanel MaxWidth="920">
+                    <StackPanel MaxWidth="940">
                         <TextBlock Text="{Binding Loc[HomeWelcome]}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                        <TextBlock Text="{Binding Loc[HomeDesc]}"
-                                   FontSize="13.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,18" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Loc[HomeDesc]}" FontSize="13.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,18" TextWrapping="Wrap"/>
 
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,16">
                             <StackPanel>
@@ -110,15 +116,11 @@
                                 <TextBox x:Name="QuickInputBox"
                                          Text="{Binding QuickInput, UpdateSourceTrigger=PropertyChanged}"
                                          KeyDown="QuickInputBox_KeyDown"
-                                         AutomationProperties.Name="Polje za brzu pretragu ili URL adresu"
-                                         AutomationProperties.HelpText="Ukucajte ime pevača, naziv pesme, plejliste ili nalepite URL i pritisnite Enter za pretragu."/>
+                                         AutomationProperties.Name="{Binding Loc[HomeQuickLabel]}"/>
                                 <WrapPanel Margin="0,12,0,0">
-                                    <Button Content="{Binding Loc[BtnSearchContent]}" Command="{Binding QuickSearchCommand}" Style="{StaticResource PrimaryButtonStyle}"
-                                            AutomationProperties.Name="Pretraži sadržaj po unetom pojmu"/>
-                                    <Button Content="{Binding Loc[BtnDownloadAudio]}" Command="{Binding QuickDownloadAudioCommand}" Style="{StaticResource AccentButtonStyle}"
-                                            AutomationProperties.Name="Preuzmi audio sa unete adrese ili pretrage"/>
-                                    <Button Content="{Binding Loc[BtnDownloadVideo]}" Command="{Binding QuickDownloadVideoCommand}"
-                                            AutomationProperties.Name="Preuzmi video sa unete adrese ili pretrage"/>
+                                    <Button Content="{Binding Loc[BtnSearchContent]}" Command="{Binding QuickSearchCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                                    <Button Content="{Binding Loc[BtnDownloadAudio]}" Command="{Binding QuickDownloadAudioCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                                    <Button Content="{Binding Loc[BtnDownloadVideo]}" Command="{Binding QuickDownloadVideoCommand}"/>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -126,19 +128,19 @@
                         <UniformGrid Columns="3" Margin="0,0,0,16">
                             <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,8,0">
                                 <StackPanel>
-                                    <TextBlock Text="Aktivna / u listi preuzimanja" FontWeight="SemiBold" Foreground="#1E3A8A"/>
+                                    <TextBlock Text="{Binding Loc[HomeActiveDownloads]}" FontWeight="SemiBold" Foreground="#1E3A8A"/>
                                     <TextBlock Text="{Binding Downloads.Count}" FontSize="24" FontWeight="Bold" Foreground="#1E40AF" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Border>
                             <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="14" Margin="4,0,4,0">
                                 <StackPanel>
-                                    <TextBlock Text="Ukupno u istoriji" FontWeight="SemiBold" Foreground="#065F46"/>
+                                    <TextBlock Text="{Binding Loc[HomeTotalHistory]}" FontWeight="SemiBold" Foreground="#065F46"/>
                                     <TextBlock Text="{Binding HistoryItems.Count}" FontSize="24" FontWeight="Bold" Foreground="#047857" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Border>
                             <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14" Margin="8,0,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Status ugrađenih alata" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Loc[HomeToolsStatus]}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
                                     <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0}'}" FontSize="12.5" Margin="0,4,0,0"/>
                                     <TextBlock Text="{Binding FfmpegStatus, StringFormat='FFmpeg: {0}'}" FontSize="12.5"/>
                                 </StackPanel>
@@ -147,17 +149,16 @@
 
                         <Border Background="#FFFFFF" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14">
                             <StackPanel>
-                                <TextBlock Text="Brze prečice na tastaturi (NVDA, JAWS i Windows Narrator)" FontWeight="Bold" FontSize="14" Margin="0,0,0,6"/>
-                                <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"
-                                           Text="• Ctrl+1 do Ctrl+9: Brzo prebacivanje između 9 glavnih kartica; Ctrl+0: Statistika preuzimanja.&#x0a;• Ctrl+F: Direktan fokus na polje za pretraživanje sadržaja.&#x0a;• Shift+F10 ili aplikacioni taster u listama: Kontekstualni meni (preuzimanje, dodavanje u red, kopiranje linka, informacije).&#x0a;• Razmak (Space) u listama rezultata i plejlista: Označavanje / poništavanje stavke.&#x0a;• Alt: Pristup glavnom meniju. F1: Pomoć i informacije o programu."/>
+                                <TextBlock Text="{Binding Loc[HomeShortcutsTitle]}" FontWeight="Bold" FontSize="14" Margin="0,0,0,6"/>
+                                <TextBlock Text="{Binding Loc[HomeShortcutsBody]}" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 2: PRETRAŽIVANJE -->
-            <TabItem Header="{Binding Loc[TabSearch]}" AutomationProperties.Name="Pretraživanje sadržaja, kartica 2, prečica Ctrl+2">
+            <!-- TAB 2: SEARCH -->
+            <TabItem Header="{Binding Loc[TabSearch]}" AutomationProperties.Name="{Binding Loc[TabSearch]}">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -166,7 +167,6 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Search Controls -->
                     <Grid Grid.Row="0" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="2.5*"/>
@@ -177,57 +177,42 @@
 
                         <StackPanel Grid.Column="0" Margin="0,0,8,0">
                             <Label Target="{Binding ElementName=SearchQueryBox}" Content="{Binding Loc[SearchQueryLabel]}"/>
-                            <TextBox x:Name="SearchQueryBox"
-                                     Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                     KeyDown="SearchQueryBox_KeyDown"
-                                     AutomationProperties.Name="Polje za unos pojma za pretragu"
-                                     AutomationProperties.HelpText="Primeri: Šaban Šaulić, Zdravko Čolić, Ceca, Najbolje domaće pesme. Pritisnite Enter za pretragu."/>
+                            <TextBox x:Name="SearchQueryBox" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" KeyDown="SearchQueryBox_KeyDown"
+                                     AutomationProperties.Name="{Binding Loc[SearchQueryLabel]}"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Margin="0,0,8,0">
                             <Label Target="{Binding ElementName=SearchScopeCombo}" Content="{Binding Loc[SearchScopeLabel]}"/>
-                            <ComboBox x:Name="SearchScopeCombo"
-                                      ItemsSource="{Binding SearchScopes}"
-                                      SelectedItem="{Binding SelectedSearchScope}"
-                                      AutomationProperties.Name="Izvor i vrsta pretrage"/>
+                            <ComboBox x:Name="SearchScopeCombo" ItemsSource="{Binding SearchScopes}" SelectedItem="{Binding SelectedSearchScope}"
+                                      AutomationProperties.Name="{Binding Loc[SearchScopeLabel]}"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Margin="0,0,8,0" Width="95">
                             <Label Target="{Binding ElementName=SearchLimitCombo}" Content="{Binding Loc[SearchLimitLabel]}"/>
-                            <ComboBox x:Name="SearchLimitCombo"
-                                      ItemsSource="{Binding SearchLimitOptions}"
-                                      SelectedItem="{Binding SearchResultLimit}"
-                                      AutomationProperties.Name="Maksimalan broj rezultata pretrage"/>
+                            <ComboBox x:Name="SearchLimitCombo" ItemsSource="{Binding SearchLimitOptions}" SelectedItem="{Binding SearchResultLimit}"
+                                      AutomationProperties.Name="{Binding Loc[SearchLimitLabel]}"/>
                         </StackPanel>
 
                         <Button Grid.Column="3" Content="{Binding Loc[BtnSearch]}" Command="{Binding SearchCommand}"
-                                Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Bottom" MinWidth="110"
-                                AutomationProperties.Name="Pokreni pretragu sadržaja"/>
+                                Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Bottom" MinWidth="110"/>
                     </Grid>
 
-                    <!-- Format Selection Bar for Search Downloads -->
                     <WrapPanel Grid.Row="1" Margin="0,0,0,10" VerticalAlignment="Center">
-                        <TextBlock Text="Audio format:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding Loc[LabelAudioFormat]}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,6,0"/>
                         <ComboBox ItemsSource="{Binding AudioPresets}" SelectedItem="{Binding SearchAudioPreset}" Width="210" Margin="0,0,14,0"
-                                  AutomationProperties.Name="Izbor audio formata za preuzimanje iz pretrage"/>
+                                  AutomationProperties.Name="{Binding Loc[LabelAudioFormat]}"/>
 
-                        <TextBlock Text="Video format:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding Loc[LabelVideoFormat]}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,6,0"/>
                         <ComboBox ItemsSource="{Binding VideoFormats}" SelectedItem="{Binding SearchVideoFormat}" Width="140" Margin="0,0,8,0"
-                                  AutomationProperties.Name="Izbor video formata za preuzimanje iz pretrage"/>
+                                  AutomationProperties.Name="{Binding Loc[LabelVideoFormat]}"/>
                         <ComboBox ItemsSource="{Binding VideoResolutions}" SelectedItem="{Binding SearchVideoResolution}" Width="165"
-                                  AutomationProperties.Name="Izbor video rezolucije za preuzimanje iz pretrage"/>
+                                  AutomationProperties.Name="{Binding Loc[VideoResolutionLabel]}"/>
                     </WrapPanel>
 
-                    <!-- Accessible Search Results List with Shift+F10 / Applications ContextMenu -->
-                    <ListView x:Name="SearchResultsList"
-                              Grid.Row="2"
-                              ItemsSource="{Binding SearchResults}"
-                              SelectedItem="{Binding SelectedSearchResult}"
-                              KeyDown="SelectableList_KeyDown"
-                              AutomationProperties.Name="Lista rezultata pretrage"
-                              AutomationProperties.HelpText="Koristite strelice za kretanje, Razmak za označavanje i Shift+F10 ili aplikacioni taster za dodatne opcije.">
+                    <ListView x:Name="SearchResultsList" Grid.Row="2" ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedSearchResult}"
+                              KeyDown="SelectableList_KeyDown" AutomationProperties.Name="{Binding Loc[TabSearch]}">
                         <ListView.ContextMenu>
-                            <ContextMenu AutomationProperties.Name="Kontekstualni meni za rezultat pretrage">
+                            <ContextMenu>
                                 <MenuItem Header="{Binding Loc[CtxDownloadAudio]}" Command="{Binding DownloadSearchAudioCommand}"/>
                                 <MenuItem Header="{Binding Loc[CtxDownloadVideo]}" Command="{Binding DownloadSearchVideoCommand}"/>
                                 <Separator/>
@@ -255,37 +240,27 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-
                                     <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,10,0"
-                                              AutomationProperties.Name="{Binding Title, StringFormat='Izaberi {0}'}"/>
-
+                                              AutomationProperties.Name="{Binding Title}"/>
                                     <Border Grid.Column="1" Width="64" Height="40" Background="#E2E8F0" CornerRadius="3" Margin="0,0,10,0" Focusable="False">
                                         <Image Source="{Binding ThumbnailUrl}" Stretch="UniformToFill" Focusable="False"/>
                                     </Border>
-
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding DetailsSummary}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
-
                                     <TextBlock Grid.Column="3" Text="{Binding DurationDisplay}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="10,0,4,0"/>
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
 
-                    <!-- Action Buttons -->
                     <WrapPanel Grid.Row="3" Margin="0,10,0,0">
-                        <Button Content="{Binding Loc[BtnDownloadSelectedAudio]}" Command="{Binding DownloadSearchAudioCommand}" Style="{StaticResource AccentButtonStyle}"
-                                AutomationProperties.Name="Preuzmi izabrane rezultate kao audio"/>
-                        <Button Content="{Binding Loc[BtnDownloadSelectedVideo]}" Command="{Binding DownloadSearchVideoCommand}" Style="{StaticResource PrimaryButtonStyle}"
-                                AutomationProperties.Name="Preuzmi izabrane rezultate kao video"/>
-                        <Button Content="{Binding Loc[BtnOpenPlaylist]}" Command="{Binding OpenSearchItemAsPlaylistCommand}"
-                                AutomationProperties.Name="Otvori izabranu plejlistu u kartici Plejliste"/>
-                        <Button Content="{Binding Loc[CtxCopyLink]}" Command="{Binding CopySearchLinkCommand}"
-                                AutomationProperties.Name="Kopiraj URL adresu izabranog rezultata"/>
-                        <Button Content="{Binding Loc[CtxShowInfo]}" Command="{Binding ShowSearchInfoCommand}"
-                                AutomationProperties.Name="Prikaži detaljne informacije o izabranom rezultatu"/>
+                        <Button Content="{Binding Loc[BtnDownloadSelectedAudio]}" Command="{Binding DownloadSearchAudioCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnDownloadSelectedVideo]}" Command="{Binding DownloadSearchVideoCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnOpenPlaylist]}" Command="{Binding OpenSearchItemAsPlaylistCommand}"/>
+                        <Button Content="{Binding Loc[CtxCopyLink]}" Command="{Binding CopySearchLinkCommand}"/>
+                        <Button Content="{Binding Loc[CtxShowInfo]}" Command="{Binding ShowSearchInfoCommand}"/>
                         <Button Content="{Binding Loc[BtnSelectAll]}" Command="{Binding SelectAllSearchCommand}"/>
                         <Button Content="{Binding Loc[BtnClearSelection]}" Command="{Binding ClearSearchSelectionCommand}"/>
                     </WrapPanel>
@@ -293,47 +268,37 @@
             </TabItem>
 
             <!-- TAB 3: AUDIO -->
-            <TabItem Header="{Binding Loc[TabAudio]}" AutomationProperties.Name="Preuzimanje audio sadržaja, kartica 3, prečica Ctrl+3">
+            <TabItem Header="{Binding Loc[TabAudio]}" AutomationProperties.Name="{Binding Loc[TabAudio]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
                     <StackPanel MaxWidth="860">
-                        <TextBlock Text="Preuzimanje audio sadržaja" FontSize="19" FontWeight="Bold" Margin="0,0,0,12"/>
+                        <TextBlock Text="{Binding Loc[AudioTitle]}" FontSize="19" FontWeight="Bold" Margin="0,0,0,12"/>
+                        <Label Target="{Binding ElementName=AudioUrlBox}" Content="{Binding Loc[AudioUrlLabel]}"/>
+                        <TextBox x:Name="AudioUrlBox" Text="{Binding AudioUrlInput, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Loc[AudioUrlLabel]}"/>
 
-                        <Label Target="{Binding ElementName=AudioUrlBox}" Content="_URL adresa (YouTube, Dailymotion, Vimeo, SoundCloud, itd.) ili naziv pesme:"/>
-                        <TextBox x:Name="AudioUrlBox" Text="{Binding AudioUrlInput, UpdateSourceTrigger=PropertyChanged}"
-                                 AutomationProperties.Name="URL adresa ili naziv pesme za audio preuzimanje"/>
+                        <Label Target="{Binding ElementName=AudioFormatCombo}" Content="{Binding Loc[AudioFormatQualityLabel]}" Margin="0,12,0,0"/>
+                        <ComboBox x:Name="AudioFormatCombo" ItemsSource="{Binding AudioPresets}" SelectedItem="{Binding SelectedAudioPreset}"/>
 
-                        <Label Target="{Binding ElementName=AudioFormatCombo}" Content="_Format i kvalitet zvuka:" Margin="0,12,0,0"/>
-                        <ComboBox x:Name="AudioFormatCombo" ItemsSource="{Binding AudioPresets}" SelectedItem="{Binding SelectedAudioPreset}"
-                                  AutomationProperties.Name="Format i kvalitet audio datoteke"/>
-
-                        <CheckBox Content="Preuzmi kao celu plejlistu (ako je uneti link plejlista)"
-                                  IsChecked="{Binding AudioIsPlaylist}" Margin="0,12,0,0" FontSize="13.5"
-                                  AutomationProperties.Name="Preuzmi celu plejlistu kao audio"/>
+                        <CheckBox Content="{Binding Loc[AudioPlaylistCheck]}" IsChecked="{Binding AudioIsPlaylist}" Margin="0,12,0,0" FontSize="13.5"/>
 
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,14,0,14">
-                            <TextBlock Text="{Binding AudioInspectedInfo}" TextWrapping="Wrap" FontSize="13"
-                                       AutomationProperties.Name="Informacije o analiziranom audio sadržaju"/>
+                            <TextBlock Text="{Binding AudioInspectedInfo}" TextWrapping="Wrap" FontSize="13"/>
                         </Border>
 
                         <WrapPanel>
-                            <Button Content="Analiziraj link (trajanje i veličina)" Command="{Binding InspectAudioUrlCommand}"
-                                    AutomationProperties.Name="Analiziraj audio link za prikaz informacija"/>
-                            <Button Content="Preuzmi Audio" Command="{Binding DownloadAudioTabCommand}" Style="{StaticResource AccentButtonStyle}"
-                                    AutomationProperties.Name="Pokreni preuzimanje audio sadržaja"/>
+                            <Button Content="{Binding Loc[BtnInspectLink]}" Command="{Binding InspectAudioUrlCommand}"/>
+                            <Button Content="{Binding Loc[BtnStartAudio]}" Command="{Binding DownloadAudioTabCommand}" Style="{StaticResource AccentButtonStyle}"/>
                         </WrapPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
             <!-- TAB 4: VIDEO -->
-            <TabItem Header="{Binding Loc[TabVideo]}" AutomationProperties.Name="Preuzimanje video sadržaja, kartica 4, prečica Ctrl+4">
+            <TabItem Header="{Binding Loc[TabVideo]}" AutomationProperties.Name="{Binding Loc[TabVideo]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
                     <StackPanel MaxWidth="860">
-                        <TextBlock Text="Preuzimanje video sadržaja" FontSize="19" FontWeight="Bold" Margin="0,0,0,12"/>
-
-                        <Label Target="{Binding ElementName=VideoUrlBox}" Content="_URL adresa video sadržaja (YouTube, Dailymotion, Vimeo, Facebook, Instagram, X, BBC, itd.):"/>
-                        <TextBox x:Name="VideoUrlBox" Text="{Binding VideoUrlInput, UpdateSourceTrigger=PropertyChanged}"
-                                 AutomationProperties.Name="URL adresa za video preuzimanje"/>
+                        <TextBlock Text="{Binding Loc[VideoTitle]}" FontSize="19" FontWeight="Bold" Margin="0,0,0,12"/>
+                        <Label Target="{Binding ElementName=VideoUrlBox}" Content="{Binding Loc[VideoUrlLabel]}"/>
+                        <TextBox x:Name="VideoUrlBox" Text="{Binding VideoUrlInput, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Loc[VideoUrlLabel]}"/>
 
                         <Grid Margin="0,12,0,0">
                             <Grid.ColumnDefinitions>
@@ -341,41 +306,32 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                <Label Target="{Binding ElementName=VideoFormatCombo}" Content="_Video format:"/>
-                                <ComboBox x:Name="VideoFormatCombo" ItemsSource="{Binding VideoFormats}" SelectedItem="{Binding SelectedVideoFormat}"
-                                          AutomationProperties.Name="Izbor video formata"/>
+                                <Label Target="{Binding ElementName=VideoFormatCombo}" Content="{Binding Loc[VideoFormatLabel]}"/>
+                                <ComboBox x:Name="VideoFormatCombo" ItemsSource="{Binding VideoFormats}" SelectedItem="{Binding SelectedVideoFormat}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <Label Target="{Binding ElementName=VideoResCombo}" Content="_Rezolucija:"/>
-                                <ComboBox x:Name="VideoResCombo" ItemsSource="{Binding VideoResolutions}" SelectedItem="{Binding SelectedVideoResolution}"
-                                          AutomationProperties.Name="Izbor video rezolucije"/>
+                                <Label Target="{Binding ElementName=VideoResCombo}" Content="{Binding Loc[VideoResolutionLabel]}"/>
+                                <ComboBox x:Name="VideoResCombo" ItemsSource="{Binding VideoResolutions}" SelectedItem="{Binding SelectedVideoResolution}"/>
                             </StackPanel>
                         </Grid>
 
-                        <CheckBox Content="Izdvoji samo zvuk iz video sadržaja (koristi podrazumevani audio format)"
-                                  IsChecked="{Binding VideoExtractAudioOnly}" Margin="0,12,0,0" FontSize="13.5"
-                                  AutomationProperties.Name="Izdvoji samo zvuk iz videa"/>
-                        <CheckBox Content="Preuzmi kao celu plejlistu (ako je link plejlista)"
-                                  IsChecked="{Binding VideoIsPlaylist}" Margin="0,8,0,0" FontSize="13.5"
-                                  AutomationProperties.Name="Preuzmi celu video plejlistu"/>
+                        <CheckBox Content="{Binding Loc[VideoExtractAudioCheck]}" IsChecked="{Binding VideoExtractAudioOnly}" Margin="0,12,0,0" FontSize="13.5"/>
+                        <CheckBox Content="{Binding Loc[VideoPlaylistCheck]}" IsChecked="{Binding VideoIsPlaylist}" Margin="0,8,0,0" FontSize="13.5"/>
 
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,14,0,14">
-                            <TextBlock Text="{Binding VideoInspectedInfo}" TextWrapping="Wrap" FontSize="13"
-                                       AutomationProperties.Name="Informacije o analiziranom video sadržaju"/>
+                            <TextBlock Text="{Binding VideoInspectedInfo}" TextWrapping="Wrap" FontSize="13"/>
                         </Border>
 
                         <WrapPanel>
-                            <Button Content="Analiziraj link" Command="{Binding InspectVideoUrlCommand}"
-                                    AutomationProperties.Name="Analiziraj video link"/>
-                            <Button Content="Preuzmi Video" Command="{Binding DownloadVideoTabCommand}" Style="{StaticResource PrimaryButtonStyle}"
-                                    AutomationProperties.Name="Pokreni preuzimanje video sadržaja"/>
+                            <Button Content="{Binding Loc[BtnInspectLink]}" Command="{Binding InspectVideoUrlCommand}"/>
+                            <Button Content="{Binding Loc[BtnStartVideo]}" Command="{Binding DownloadVideoTabCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
                         </WrapPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 5: PLEJLISTE -->
-            <TabItem Header="{Binding Loc[TabPlaylists]}" AutomationProperties.Name="Plejliste, kartica 5, prečica Ctrl+5">
+            <!-- TAB 5: PLAYLISTS -->
+            <TabItem Header="{Binding Loc[TabPlaylists]}" AutomationProperties.Name="{Binding Loc[TabPlaylists]}">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -391,37 +347,28 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                            <Label Target="{Binding ElementName=PlaylistInputBox}" Content="_URL plejliste ili naziv izvođača/plejliste za pretragu:"/>
-                            <TextBox x:Name="PlaylistInputBox" Text="{Binding PlaylistInput, UpdateSourceTrigger=PropertyChanged}"
-                                     KeyDown="PlaylistInputBox_KeyDown"
-                                     AutomationProperties.Name="Polje za unos linka plejliste ili naziva plejliste"/>
+                            <Label Target="{Binding ElementName=PlaylistInputBox}" Content="{Binding Loc[PlaylistInputLabel]}"/>
+                            <TextBox x:Name="PlaylistInputBox" Text="{Binding PlaylistInput, UpdateSourceTrigger=PropertyChanged}" KeyDown="PlaylistInputBox_KeyDown"/>
                         </StackPanel>
-                        <Button Grid.Column="1" Content="Učitaj / Pronađi" Command="{Binding LoadPlaylistCommand}"
-                                Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Bottom"
-                                AutomationProperties.Name="Učitaj stavke plejliste ili pretraži plejliste"/>
+                        <Button Grid.Column="1" Content="{Binding Loc[BtnLoadPlaylist]}" Command="{Binding LoadPlaylistCommand}" Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Bottom"/>
                     </Grid>
 
                     <WrapPanel Grid.Row="1" Margin="0,0,0,8" VerticalAlignment="Center">
-                        <RadioButton Content="Preuzmi kao Audio" IsChecked="{Binding PlaylistDownloadAsAudio}" GroupName="PlMode" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="13"/>
-                        <ComboBox ItemsSource="{Binding AudioPresets}" SelectedItem="{Binding PlaylistAudioPreset}" Width="195" Margin="0,0,16,0"
-                                  AutomationProperties.Name="Audio format za plejlistu"/>
-                        <RadioButton Content="Preuzmi kao Video" GroupName="PlMode" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="13"/>
-                        <ComboBox ItemsSource="{Binding VideoFormats}" SelectedItem="{Binding PlaylistVideoFormat}" Width="125" Margin="0,0,6,0"
-                                  AutomationProperties.Name="Video format za plejlistu"/>
-                        <ComboBox ItemsSource="{Binding VideoResolutions}" SelectedItem="{Binding PlaylistVideoResolution}" Width="155"
-                                  AutomationProperties.Name="Video rezolucija za plejlistu"/>
+                        <RadioButton Content="{Binding Loc[RadioAsAudio]}" IsChecked="{Binding PlaylistDownloadAsAudio}" GroupName="PlMode" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="13"/>
+                        <ComboBox ItemsSource="{Binding AudioPresets}" SelectedItem="{Binding PlaylistAudioPreset}" Width="195" Margin="0,0,16,0"/>
+                        <RadioButton Content="{Binding Loc[RadioAsVideo]}" GroupName="PlMode" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="13"/>
+                        <ComboBox ItemsSource="{Binding VideoFormats}" SelectedItem="{Binding PlaylistVideoFormat}" Width="125" Margin="0,0,6,0"/>
+                        <ComboBox ItemsSource="{Binding VideoResolutions}" SelectedItem="{Binding PlaylistVideoResolution}" Width="155"/>
                     </WrapPanel>
 
                     <TextBlock Grid.Row="2" Text="{Binding PlaylistStatusInfo}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8"/>
 
-                    <ListView Grid.Row="3" ItemsSource="{Binding PlaylistItems}" SelectedItem="{Binding SelectedPlaylistItem}"
-                              KeyDown="SelectableList_KeyDown"
-                              AutomationProperties.Name="Lista stavki u plejlisti"
-                              AutomationProperties.HelpText="Pritisnite Razmak da označite stavku ili Shift+F10 za kontekstualni meni.">
+                    <ListView Grid.Row="3" ItemsSource="{Binding PlaylistItems}" SelectedItem="{Binding SelectedPlaylistItem}" KeyDown="SelectableList_KeyDown"
+                              AutomationProperties.Name="{Binding Loc[TabPlaylists]}">
                         <ListView.ContextMenu>
-                            <ContextMenu AutomationProperties.Name="Kontekstualni meni za stavku plejliste">
-                                <MenuItem Header="Preuzmi izabrane stavke" Command="{Binding DownloadSelectedPlaylistCommand}"/>
-                                <MenuItem Header="Preuzmi celu plejlistu" Command="{Binding DownloadEntirePlaylistCommand}"/>
+                            <ContextMenu>
+                                <MenuItem Header="{Binding Loc[BtnDownloadSelectedItems]}" Command="{Binding DownloadSelectedPlaylistCommand}"/>
+                                <MenuItem Header="{Binding Loc[BtnDownloadEntirePlaylist]}" Command="{Binding DownloadEntirePlaylistCommand}"/>
                                 <Separator/>
                                 <MenuItem Header="{Binding Loc[CtxCopyLink]}" Command="{Binding CopyPlaylistLinkCommand}"/>
                                 <MenuItem Header="{Binding Loc[CtxShowInfo]}" Command="{Binding ShowPlaylistInfoCommand}"/>
@@ -437,8 +384,7 @@
                         <ListView.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
-                                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,10,0"
-                                              AutomationProperties.Name="{Binding Title, StringFormat='Izaberi {0}'}"/>
+                                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="{Binding Title}"/>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding DurationDisplay}" VerticalAlignment="Center" Margin="10,0,4,0" FontWeight="SemiBold"/>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"/>
@@ -450,8 +396,8 @@
                     </ListView>
 
                     <WrapPanel Grid.Row="4" Margin="0,10,0,0">
-                        <Button Content="Preuzmi celu plejlistu" Command="{Binding DownloadEntirePlaylistCommand}" Style="{StaticResource AccentButtonStyle}"/>
-                        <Button Content="Preuzmi izabrane stavke" Command="{Binding DownloadSelectedPlaylistCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnDownloadEntirePlaylist]}" Command="{Binding DownloadEntirePlaylistCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnDownloadSelectedItems]}" Command="{Binding DownloadSelectedPlaylistCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
                         <Button Content="{Binding Loc[CtxCopyLink]}" Command="{Binding CopyPlaylistLinkCommand}"/>
                         <Button Content="{Binding Loc[BtnSelectAll]}" Command="{Binding SelectAllPlaylistCommand}"/>
                         <Button Content="{Binding Loc[BtnClearSelection]}" Command="{Binding ClearPlaylistSelectionCommand}"/>
@@ -459,8 +405,8 @@
                 </Grid>
             </TabItem>
 
-            <!-- TAB 6: PREUZIMANJA -->
-            <TabItem Header="{Binding Loc[TabDownloads]}" AutomationProperties.Name="Lista preuzimanja, kartica 6, prečica Ctrl+6">
+            <!-- TAB 6: DOWNLOADS -->
+            <TabItem Header="{Binding Loc[TabDownloads]}" AutomationProperties.Name="{Binding Loc[TabDownloads]}">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -468,19 +414,17 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="Aktivna i završena preuzimanja" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <TextBlock Grid.Row="0" Text="{Binding Loc[DownloadsTitle]}" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
 
-                    <ListView Grid.Row="1" ItemsSource="{Binding Downloads}" SelectedItem="{Binding SelectedDownload}"
-                              AutomationProperties.Name="Lista preuzimanja"
-                              AutomationProperties.HelpText="Prikazuje naziv, status, napredak, brzinu, preostalo vreme, veličinu i lokaciju. Shift+F10 otvara kontekstualni meni.">
+                    <ListView Grid.Row="1" ItemsSource="{Binding Downloads}" SelectedItem="{Binding SelectedDownload}" AutomationProperties.Name="{Binding Loc[TabDownloads]}">
                         <ListView.ContextMenu>
-                            <ContextMenu AutomationProperties.Name="Kontekstualni meni za preuzimanje">
-                                <MenuItem Header="Pauziraj" Command="{Binding PauseDownloadCommand}"/>
-                                <MenuItem Header="Nastavi" Command="{Binding ResumeDownloadCommand}"/>
-                                <MenuItem Header="Pokušaj ponovo" Command="{Binding RetryDownloadCommand}"/>
-                                <MenuItem Header="Otkaži" Command="{Binding CancelDownloadCommand}"/>
+                            <ContextMenu>
+                                <MenuItem Header="{Binding Loc[BtnPause]}" Command="{Binding PauseDownloadCommand}"/>
+                                <MenuItem Header="{Binding Loc[BtnResume]}" Command="{Binding ResumeDownloadCommand}"/>
+                                <MenuItem Header="{Binding Loc[BtnRetry]}" Command="{Binding RetryDownloadCommand}"/>
+                                <MenuItem Header="{Binding Loc[BtnCancel]}" Command="{Binding CancelDownloadCommand}"/>
                                 <Separator/>
-                                <MenuItem Header="Otvori folder" Command="{Binding OpenDownloadFolderCommand}"/>
+                                <MenuItem Header="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenDownloadFolderCommand}"/>
                             </ContextMenu>
                         </ListView.ContextMenu>
                         <ListView.ItemContainerStyle>
@@ -492,10 +436,10 @@
                         </ListView.ItemContainerStyle>
                         <ListView.View>
                             <GridView>
-                                <GridViewColumn Header="Naziv sadržaja" Width="280" DisplayMemberBinding="{Binding Title}"/>
-                                <GridViewColumn Header="Format" Width="130" DisplayMemberBinding="{Binding FormatSummary}"/>
-                                <GridViewColumn Header="Status" Width="120" DisplayMemberBinding="{Binding StatusDisplay}"/>
-                                <GridViewColumn Header="Napredak" Width="125">
+                                <GridViewColumn Header="{Binding Loc[ColTitle]}" Width="270" DisplayMemberBinding="{Binding Title}"/>
+                                <GridViewColumn Header="{Binding Loc[ColFormat]}" Width="130" DisplayMemberBinding="{Binding FormatSummary}"/>
+                                <GridViewColumn Header="{Binding Loc[ColStatus]}" Width="120" DisplayMemberBinding="{Binding StatusDisplay}"/>
+                                <GridViewColumn Header="{Binding Loc[ColProgress]}" Width="125">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -506,27 +450,27 @@
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
                                 </GridViewColumn>
-                                <GridViewColumn Header="Brzina" Width="90" DisplayMemberBinding="{Binding Speed}"/>
-                                <GridViewColumn Header="Preostalo" Width="80" DisplayMemberBinding="{Binding Eta}"/>
-                                <GridViewColumn Header="Veličina" Width="85" DisplayMemberBinding="{Binding FileSize}"/>
-                                <GridViewColumn Header="Lokacija datoteke" Width="210" DisplayMemberBinding="{Binding OutputPath}"/>
+                                <GridViewColumn Header="{Binding Loc[ColSpeed]}" Width="90" DisplayMemberBinding="{Binding Speed}"/>
+                                <GridViewColumn Header="{Binding Loc[ColEta]}" Width="80" DisplayMemberBinding="{Binding Eta}"/>
+                                <GridViewColumn Header="{Binding Loc[ColSize]}" Width="85" DisplayMemberBinding="{Binding FileSize}"/>
+                                <GridViewColumn Header="{Binding Loc[ColLocation]}" Width="210" DisplayMemberBinding="{Binding OutputPath}"/>
                             </GridView>
                         </ListView.View>
                     </ListView>
 
                     <WrapPanel Grid.Row="2" Margin="0,10,0,0">
-                        <Button Content="Pauziraj" Command="{Binding PauseDownloadCommand}" AutomationProperties.Name="Pauziraj izabrano preuzimanje"/>
-                        <Button Content="Nastavi" Command="{Binding ResumeDownloadCommand}" Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="Nastavi pauzirano preuzimanje"/>
-                        <Button Content="Otkaži" Command="{Binding CancelDownloadCommand}" Style="{StaticResource DangerButtonStyle}" AutomationProperties.Name="Otkaži izabrano preuzimanje"/>
-                        <Button Content="Pokušaj ponovo" Command="{Binding RetryDownloadCommand}" AutomationProperties.Name="Ponovo pokreni neuspelo preuzimanje"/>
-                        <Button Content="Otvori folder" Command="{Binding OpenDownloadFolderCommand}" Style="{StaticResource PrimaryButtonStyle}" AutomationProperties.Name="Otvori folder sa preuzetim sadržajem"/>
-                        <Button Content="Obriši završene iz liste" Command="{Binding ClearCompletedDownloadsCommand}" AutomationProperties.Name="Ukloni završena preuzimanja iz liste"/>
+                        <Button Content="{Binding Loc[BtnPause]}" Command="{Binding PauseDownloadCommand}"/>
+                        <Button Content="{Binding Loc[BtnResume]}" Command="{Binding ResumeDownloadCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnCancel]}" Command="{Binding CancelDownloadCommand}" Style="{StaticResource DangerButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnRetry]}" Command="{Binding RetryDownloadCommand}"/>
+                        <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenDownloadFolderCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnClearCompleted]}" Command="{Binding ClearCompletedDownloadsCommand}"/>
                     </WrapPanel>
                 </Grid>
             </TabItem>
 
-            <!-- TAB 7: ISTORIJA -->
-            <TabItem Header="{Binding Loc[TabHistory]}" AutomationProperties.Name="Istorija preuzimanja, kartica 7, prečica Ctrl+7">
+            <!-- TAB 7: HISTORY -->
+            <TabItem Header="{Binding Loc[TabHistory]}" AutomationProperties.Name="{Binding Loc[TabHistory]}">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -540,22 +484,19 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                            <Label Target="{Binding ElementName=HistoryFilterBox}" Content="_Pretraži istoriju preuzimanja:"/>
-                            <TextBox x:Name="HistoryFilterBox" Text="{Binding HistoryFilter, UpdateSourceTrigger=PropertyChanged}"
-                                     AutomationProperties.Name="Polje za filtriranje istorije preuzimanja"/>
+                            <Label Target="{Binding ElementName=HistoryFilterBox}" Content="{Binding Loc[HistoryFilterLabel]}"/>
+                            <TextBox x:Name="HistoryFilterBox" Text="{Binding HistoryFilter, UpdateSourceTrigger=PropertyChanged}"/>
                         </StackPanel>
-                        <Button Grid.Column="1" Content="Osveži" Command="{Binding RefreshHistoryCommand}" VerticalAlignment="Bottom"
-                                AutomationProperties.Name="Osveži listu istorije"/>
+                        <Button Grid.Column="1" Content="{Binding Loc[BtnRefresh]}" Command="{Binding RefreshHistoryCommand}" VerticalAlignment="Bottom"/>
                     </Grid>
 
-                    <ListView Grid.Row="1" ItemsSource="{Binding HistoryItems}" SelectedItem="{Binding SelectedHistoryItem}"
-                              AutomationProperties.Name="Lista istorije preuzimanja">
+                    <ListView Grid.Row="1" ItemsSource="{Binding HistoryItems}" SelectedItem="{Binding SelectedHistoryItem}" AutomationProperties.Name="{Binding Loc[TabHistory]}">
                         <ListView.ContextMenu>
-                            <ContextMenu AutomationProperties.Name="Kontekstualni meni za stavku istorije">
-                                <MenuItem Header="Otvori folder" Command="{Binding OpenHistoryFolderCommand}"/>
-                                <MenuItem Header="Preuzmi ponovo" Command="{Binding RedownloadHistoryCommand}"/>
+                            <ContextMenu>
+                                <MenuItem Header="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenHistoryFolderCommand}"/>
+                                <MenuItem Header="{Binding Loc[BtnRedownload]}" Command="{Binding RedownloadHistoryCommand}"/>
                                 <Separator/>
-                                <MenuItem Header="Obriši stavku" Command="{Binding DeleteHistoryItemCommand}"/>
+                                <MenuItem Header="{Binding Loc[BtnDeleteItem]}" Command="{Binding DeleteHistoryItemCommand}"/>
                             </ContextMenu>
                         </ListView.ContextMenu>
                         <ListView.ItemContainerStyle>
@@ -565,139 +506,216 @@
                         </ListView.ItemContainerStyle>
                         <ListView.View>
                             <GridView>
-                                <GridViewColumn Header="Naziv" Width="280" DisplayMemberBinding="{Binding Title}"/>
-                                <GridViewColumn Header="Vrsta" Width="70" DisplayMemberBinding="{Binding MediaKind}"/>
-                                <GridViewColumn Header="Format" Width="80" DisplayMemberBinding="{Binding Format}"/>
-                                <GridViewColumn Header="Kvalitet" Width="80" DisplayMemberBinding="{Binding Quality}"/>
-                                <GridViewColumn Header="Veličina" Width="85" DisplayMemberBinding="{Binding FileSize}"/>
-                                <GridViewColumn Header="Datum" Width="135" DisplayMemberBinding="{Binding DownloadedAtDisplay}"/>
-                                <GridViewColumn Header="Lokacija" Width="260" DisplayMemberBinding="{Binding OutputPath}"/>
+                                <GridViewColumn Header="{Binding Loc[ColTitle]}" Width="280" DisplayMemberBinding="{Binding Title}"/>
+                                <GridViewColumn Header="{Binding Loc[ColKind]}" Width="75" DisplayMemberBinding="{Binding MediaKind}"/>
+                                <GridViewColumn Header="{Binding Loc[ColFormat]}" Width="80" DisplayMemberBinding="{Binding Format}"/>
+                                <GridViewColumn Header="{Binding Loc[ColQuality]}" Width="80" DisplayMemberBinding="{Binding Quality}"/>
+                                <GridViewColumn Header="{Binding Loc[ColSize]}" Width="85" DisplayMemberBinding="{Binding FileSize}"/>
+                                <GridViewColumn Header="{Binding Loc[ColDate]}" Width="135" DisplayMemberBinding="{Binding DownloadedAtDisplay}"/>
+                                <GridViewColumn Header="{Binding Loc[ColLocation]}" Width="260" DisplayMemberBinding="{Binding OutputPath}"/>
                             </GridView>
                         </ListView.View>
                     </ListView>
 
                     <WrapPanel Grid.Row="2" Margin="0,10,0,0">
-                        <Button Content="Otvori folder" Command="{Binding OpenHistoryFolderCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
-                        <Button Content="Preuzmi ponovo" Command="{Binding RedownloadHistoryCommand}" Style="{StaticResource AccentButtonStyle}"/>
-                        <Button Content="Obriši izabranu stavku" Command="{Binding DeleteHistoryItemCommand}"/>
-                        <Button Content="Obriši celu istoriju" Command="{Binding ClearHistoryCommand}" Style="{StaticResource DangerButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenHistoryFolderCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnRedownload]}" Command="{Binding RedownloadHistoryCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnDeleteItem]}" Command="{Binding DeleteHistoryItemCommand}"/>
+                        <Button Content="{Binding Loc[BtnClearHistory]}" Command="{Binding ClearHistoryCommand}" Style="{StaticResource DangerButtonStyle}"/>
                     </WrapPanel>
                 </Grid>
             </TabItem>
 
-            <!-- TAB 8: PODEŠAVANJA -->
-            <TabItem Header="{Binding Loc[TabSettings]}" AutomationProperties.Name="Podešavanja programa, kartica 8, prečica Ctrl+8">
+            <!-- TAB 8: SETTINGS -->
+            <TabItem Header="{Binding Loc[TabSettings]}" AutomationProperties.Name="{Binding Loc[TabSettings]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
-                    <StackPanel MaxWidth="820">
+                    <StackPanel MaxWidth="840">
                         <TextBlock Text="{Binding Loc[SettingsTitle]}" FontSize="19" FontWeight="Bold" Margin="0,0,0,12"/>
 
-                        <Label Target="{Binding ElementName=SettingsFolderBox}" Content="_Podrazumevani folder za preuzimanje:"/>
+                        <Label Target="{Binding ElementName=SettingsFolderBox}" Content="{Binding Loc[SettingsFolderLabel]}"/>
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="SettingsFolderBox" Text="{Binding SettingsDownloadFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
-                                     AutomationProperties.Name="Putanja podrazumevanog foldera za preuzimanje"/>
-                            <Button Grid.Column="1" Content="Izaberi folder..." Command="{Binding BrowseDownloadFolderCommand}" Margin="0"/>
+                            <TextBox x:Name="SettingsFolderBox" Text="{Binding SettingsDownloadFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"/>
+                            <Button Grid.Column="1" Content="{Binding Loc[BtnBrowseFolder]}" Command="{Binding BrowseDownloadFolderCommand}" Margin="0"/>
                         </Grid>
 
                         <UniformGrid Columns="2" Margin="0,0,0,12">
                             <StackPanel Margin="0,0,10,0">
-                                <Label Target="{Binding ElementName=SettingsAudioFmtCombo}" Content="_Podrazumevani audio format:"/>
+                                <Label Target="{Binding ElementName=SettingsAudioFmtCombo}" Content="{Binding Loc[SettingsAudioFmtLabel]}"/>
                                 <ComboBox x:Name="SettingsAudioFmtCombo" ItemsSource="{Binding AudioFormatNames}" SelectedItem="{Binding SettingsAudioFormat}"/>
                             </StackPanel>
                             <StackPanel>
-                                <Label Target="{Binding ElementName=SettingsAudioQCombo}" Content="_Podrazumevani kvalitet zvuka (MP3 kbps):"/>
+                                <Label Target="{Binding ElementName=SettingsAudioQCombo}" Content="{Binding Loc[SettingsAudioQualityLabel]}"/>
                                 <ComboBox x:Name="SettingsAudioQCombo" ItemsSource="{Binding AudioBitrates}" SelectedItem="{Binding SettingsAudioQuality}"/>
                             </StackPanel>
                         </UniformGrid>
 
                         <UniformGrid Columns="2" Margin="0,0,0,12">
                             <StackPanel Margin="0,0,10,0">
-                                <Label Target="{Binding ElementName=SettingsVideoFmtCombo}" Content="_Podrazumevani video format:"/>
+                                <Label Target="{Binding ElementName=SettingsVideoFmtCombo}" Content="{Binding Loc[SettingsVideoFmtLabel]}"/>
                                 <ComboBox x:Name="SettingsVideoFmtCombo" SelectedValuePath="Id" SelectedValue="{Binding SettingsVideoFormat}" ItemsSource="{Binding VideoFormats}"/>
                             </StackPanel>
                             <StackPanel>
-                                <Label Target="{Binding ElementName=SettingsVideoResCombo}" Content="_Podrazumevana rezolucija videa:"/>
+                                <Label Target="{Binding ElementName=SettingsVideoResCombo}" Content="{Binding Loc[SettingsVideoResLabel]}"/>
                                 <ComboBox x:Name="SettingsVideoResCombo" SelectedValuePath="Id" SelectedValue="{Binding SettingsVideoResolution}" ItemsSource="{Binding VideoResolutions}"/>
                             </StackPanel>
                         </UniformGrid>
 
                         <UniformGrid Columns="2" Margin="0,0,0,12">
                             <StackPanel Margin="0,0,10,0">
-                                <Label Target="{Binding ElementName=SettingsMaxConcCombo}" Content="_Maksimalan broj istovremenih preuzimanja:"/>
+                                <Label Target="{Binding ElementName=SettingsMaxConcCombo}" Content="{Binding Loc[SettingsConcurrencyLabel]}"/>
                                 <ComboBox x:Name="SettingsMaxConcCombo" ItemsSource="{Binding ConcurrencyOptions}" SelectedItem="{Binding SettingsMaxConcurrentDownloads}"/>
                             </StackPanel>
                             <StackPanel>
-                                <Label Target="{Binding ElementName=SettingsLangCombo}" Content="_Jezik interfejsa (sr = Srpski, en = English):"/>
-                                <ComboBox x:Name="SettingsLangCombo" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SettingsLanguage}"/>
+                                <Label Target="{Binding ElementName=SettingsLangCombo}" Content="{Binding Loc[SettingsLanguageLabel]}"/>
+                                <ComboBox x:Name="SettingsLangCombo" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SettingsSelectedLanguage}"
+                                          AutomationProperties.Name="{Binding Loc[SettingsLanguageLabel]}"/>
                             </StackPanel>
                         </UniformGrid>
 
-                        <Label Target="{Binding ElementName=SettingsCookiesBox}" Content="_Opciono – Cookies datoteka (cookies.txt za prijavljene naloge, bez zaobilaženja zaštita):"/>
+                        <Label Target="{Binding ElementName=SettingsCookiesBox}" Content="{Binding Loc[SettingsCookiesLabel]}"/>
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="SettingsCookiesBox" Text="{Binding SettingsCookiesFilePath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
-                                     AutomationProperties.Name="Putanja do opcione cookies datoteke"/>
-                            <Button Grid.Column="1" Content="Izaberi datoteku..." Command="{Binding BrowseCookiesFileCommand}" Margin="0"/>
+                            <TextBox x:Name="SettingsCookiesBox" Text="{Binding SettingsCookiesFilePath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"/>
+                            <Button Grid.Column="1" Content="{Binding Loc[BtnBrowseFile]}" Command="{Binding BrowseCookiesFileCommand}" Margin="0"/>
                         </Grid>
 
-                        <CheckBox Content="Automatski proveri ažuriranja sa GitHub Releases pri pokretanju (uvek traži potvrdu korisnika)"
-                                  IsChecked="{Binding SettingsAutoCheckUpdates}" Margin="0,4,0,8" FontSize="13.5"/>
-                        <CheckBox Content="Čuvaj istoriju preuzimanja u lokalnoj SQLite bazi"
-                                  IsChecked="{Binding SettingsSaveDownloadHistory}" Margin="0,0,0,14" FontSize="13.5"/>
+                        <CheckBox Content="{Binding Loc[SettingsAutoUpdateCheck]}" IsChecked="{Binding SettingsAutoCheckUpdates}" Margin="0,4,0,8" FontSize="13.5"/>
+                        <CheckBox Content="{Binding Loc[SettingsSaveHistoryCheck]}" IsChecked="{Binding SettingsSaveDownloadHistory}" Margin="0,0,0,14" FontSize="13.5"/>
 
                         <TextBlock Text="{Binding DataStorageInfo}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,14"/>
 
                         <WrapPanel>
                             <Button Content="{Binding Loc[BtnSaveSettings]}" Command="{Binding SaveSettingsCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
                             <Button Content="{Binding Loc[BtnResetSettings]}" Command="{Binding ResetSettingsCommand}"/>
-                            <Button Content="Ažuriraj yt-dlp" Command="{Binding UpdateYtDlpCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                            <Button Content="{Binding Loc[BtnUpdateYtDlp]}" Command="{Binding UpdateYtDlpCommand}" Style="{StaticResource AccentButtonStyle}"/>
                         </WrapPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 9: POMOĆ I INFORMACIJE -->
-            <TabItem Header="{Binding Loc[TabHelp]}" AutomationProperties.Name="Pomoć i informacije o programu, kartica 9, prečica Ctrl+9">
+            <!-- TAB 9: UPDATES (Modeled after Dare World Radio) -->
+            <TabItem Header="{Binding Loc[TabUpdates]}" AutomationProperties.Name="{Binding Loc[TabUpdates]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
                     <StackPanel MaxWidth="880">
-                        <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
-                            <StackPanel>
-                                <TextBlock Text="Dare Media Downloader" FontSize="22" FontWeight="Bold" Foreground="#1E3A8A"/>
-                                <TextBlock Text="Verzija V3.0.3.1 (Windows 10 / Windows 11, 64-bit Portable)" FontSize="14" FontWeight="SemiBold" Foreground="#1E40AF" Margin="0,4,0,2"/>
-                                <TextBlock Text="Autor: Darko Tadić" FontSize="14.5" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,2,0,2"/>
-                                <TextBlock Text="Licenca: GNU GPL-3.0-only" FontSize="13.5" FontWeight="SemiBold" Foreground="#065F46" Margin="0,0,0,8"/>
-                                <TextBlock Text="{Binding Loc[HelpAuthorBio]}" FontSize="13.5" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}"/>
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Text="{Binding Loc[UpdatesTitle]}" FontSize="19" FontWeight="Bold" Margin="0,0,0,14"/>
+
+                        <UniformGrid Columns="3" Margin="0,0,0,14">
+                            <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[UpdatesCurrentVersion]}" FontWeight="SemiBold" Foreground="#1E3A8A"/>
+                                    <TextBlock Text="{Binding AppVersion}" FontSize="22" FontWeight="Bold" Foreground="#1E40AF" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="14" Margin="4,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[UpdatesLatestVersion]}" FontWeight="SemiBold" Foreground="#065F46"/>
+                                    <TextBlock Text="{Binding LatestCheckedVersionDisplay}" FontSize="22" FontWeight="Bold" Foreground="#047857" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14" Margin="8,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[UpdatesEditionMode]}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding EditionModeDisplay}" FontSize="13.5" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
 
                         <WrapPanel Margin="0,0,0,14">
                             <Button Content="{Binding Loc[BtnCheckUpdates]}" Command="{Binding CheckAppUpdatesCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
-                            <Button Content="{Binding Loc[BtnUpdateYtDlp]}" Command="{Binding UpdateYtDlpCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                            <Button Content="{Binding Loc[BtnInstallUpdate]}" Command="{Binding ApplyAppUpdateCommand}" IsEnabled="{Binding CanApplyUpdate}" Style="{StaticResource AccentButtonStyle}"/>
+                            <Button Content="{Binding Loc[BtnUpdateYtDlp]}" Command="{Binding UpdateYtDlpCommand}"/>
                             <Button Content="{Binding Loc[StatsOpenRepoBtn]}" Command="{Binding OpenGitHubRepoCommand}"/>
-                            <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenDownloadsRootCommand}"/>
                         </WrapPanel>
 
-                        <TextBlock Text="{Binding UpdateStatusText}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                        <TextBlock Text="{Binding UpdateStatusText}" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
 
-                        <TextBlock Text="Pristupačnost (NVDA, JAWS i Windows Narrator)" FontSize="16" FontWeight="Bold" Margin="0,4,0,6"/>
-                        <TextBlock TextWrapping="Wrap" FontSize="13" Margin="0,0,0,12"
-                                   Text="Program je u potpunosti prilagođen radu preko tastature i čitača ekrana. Sva dugmad, polja i liste imaju jasne opise, a statusne poruke se automatski najavljuju putem UI Automation Live Region mehanizma.&#x0a;&#x0a;Prečice na tastaturi:&#x0a;• Ctrl+1 do Ctrl+9: Prelazak na kartice 1–9 (Početna, Pretraživanje, Audio, Video, Plejliste, Preuzimanja, Istorija, Podešavanja, Pomoć)&#x0a;• Ctrl+0: Odeljak Statistika preuzimanja&#x0a;• Ctrl+F: Brzi fokus na polje za pretragu&#x0a;• Shift+F10 ili aplikacioni taster: Kontekstualni meni u listama (preuzimanje, dodavanje u red, kopiranje linka, informacije)&#x0a;• Razmak (Space): Označavanje stavke u rezultatima pretrage ili plejlisti&#x0a;• Alt: Otvaranje glavnog menija | F1: Pomoć i informacije"/>
-
-                        <TextBlock Text="Podržane platforme i pravila korišćenja" FontSize="16" FontWeight="Bold" Margin="0,4,0,6"/>
-                        <TextBlock TextWrapping="Wrap" FontSize="13"
-                                   Text="Kroz ugrađeni yt-dlp i FFmpeg podržani su YouTube, Dailymotion, Vimeo, Facebook, Instagram, X (Twitter), BBC, SoundCloud, Internet Archive i stotine drugih javno dostupnih platformi. Program ne zaobilazi DRM zaštitu, plaćene sadržaje niti tehnička ograničenja pojedinačnih platformi."/>
+                        <Label Target="{Binding ElementName=UpdateNotesBox}" Content="{Binding Loc[UpdatesNotesHeader]}"/>
+                        <TextBox x:Name="UpdateNotesBox"
+                                 Text="{Binding LatestReleaseNotesDisplay, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 IsReadOnlyCaretVisible="True"
+                                 TextWrapping="Wrap"
+                                 AcceptsReturn="True"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
+                                 Height="220"
+                                 Padding="10"
+                                 AutomationProperties.Name="{Binding Loc[UpdatesNotesHeader]}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 10: STATISTIKA (GitHub Releases) -->
-            <TabItem Header="{Binding Loc[TabStats]}" AutomationProperties.Name="Statistika preuzimanja aplikacije sa GitHub-a, prečica Ctrl+0">
+            <!-- TAB 10: WHAT'S NEW / CHANGELOG -->
+            <TabItem Header="{Binding Loc[TabChangelog]}" AutomationProperties.Name="{Binding Loc[TabChangelog]}">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <WrapPanel DockPanel.Dock="Right">
+                            <Button Content="{Binding Loc[BtnRefreshChangelog]}" Command="{Binding RefreshChangelogCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                            <Button Content="{Binding Loc[BtnCopyReleaseNotes]}" Command="{Binding CopyChangelogNotesCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Loc[ChangelogTitle]}" FontSize="19" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <TextBlock Grid.Row="1" Text="{Binding ChangelogStatusNote}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"/>
+
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="320"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <ListView Grid.Column="0" ItemsSource="{Binding ChangelogEntries}" SelectedItem="{Binding SelectedChangelogEntry}"
+                                  AutomationProperties.Name="{Binding Loc[ChangelogTitle]}">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="Padding" Value="8,6"/>
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}"/>
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding ListHeader}" FontWeight="SemiBold" FontSize="13.5"/>
+                                        <TextBlock Text="{Binding TagName}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+
+                        <DockPanel Grid.Column="2">
+                            <Label DockPanel.Dock="Top" Target="{Binding ElementName=ChangelogDetailsBox}" Content="{Binding Loc[ChangelogDetailsLabel]}"/>
+                            <TextBox x:Name="ChangelogDetailsBox"
+                                     Text="{Binding SelectedChangelogEntry.Body, Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     IsReadOnlyCaretVisible="True"
+                                     TextWrapping="Wrap"
+                                     AcceptsReturn="True"
+                                     VerticalScrollBarVisibility="Auto"
+                                     VerticalContentAlignment="Top"
+                                     Padding="12"
+                                     FontSize="13.5"
+                                     AutomationProperties.Name="{Binding Loc[ChangelogDetailsLabel]}"/>
+                        </DockPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 11: STATISTICS (GitHub Releases) -->
+            <TabItem Header="{Binding Loc[TabStats]}" AutomationProperties.Name="{Binding Loc[TabStats]}">
                 <Grid Margin="16">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -709,10 +727,8 @@
 
                     <DockPanel Grid.Row="0" Margin="0,0,0,12">
                         <WrapPanel DockPanel.Dock="Right">
-                            <Button Content="{Binding Loc[StatsRefreshBtn]}" Command="{Binding RefreshStatsCommand}" Style="{StaticResource PrimaryButtonStyle}"
-                                    AutomationProperties.Name="Ručno osveži statistiku preuzimanja sa GitHub-a"/>
-                            <Button Content="{Binding Loc[StatsOpenRepoBtn]}" Command="{Binding OpenGitHubRepoCommand}" Style="{StaticResource AccentButtonStyle}"
-                                    AutomationProperties.Name="Otvori GitHub repozitorijum Dare-Media-Downloader u pregledaču"/>
+                            <Button Content="{Binding Loc[StatsRefreshBtn]}" Command="{Binding RefreshStatsCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                            <Button Content="{Binding Loc[StatsOpenRepoBtn]}" Command="{Binding OpenGitHubRepoCommand}" Style="{StaticResource AccentButtonStyle}"/>
                         </WrapPanel>
                         <TextBlock Text="{Binding Loc[StatsTitle]}" FontSize="19" FontWeight="Bold" VerticalAlignment="Center"/>
                     </DockPanel>
@@ -721,27 +737,24 @@
                         <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,8,0">
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[StatsExeLabel]}" FontWeight="SemiBold" Foreground="#1E3A8A"/>
-                                <TextBlock Text="{Binding StatsInfo.ExeDownloads}" FontSize="26" FontWeight="Bold" Foreground="#1E40AF" Margin="0,4,0,0"
-                                           AutomationProperties.Name="{Binding StatsInfo.ExeDownloads, StringFormat='Broj preuzimanja EXE paketa: {0}'}"/>
+                                <TextBlock Text="{Binding StatsInfo.ExeDownloads}" FontSize="26" FontWeight="Bold" Foreground="#1E40AF" Margin="0,4,0,0"/>
                             </StackPanel>
                         </Border>
                         <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="14" Margin="4,0,4,0">
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[StatsZipLabel]}" FontWeight="SemiBold" Foreground="#065F46"/>
-                                <TextBlock Text="{Binding StatsInfo.PortableZipDownloads}" FontSize="26" FontWeight="Bold" Foreground="#047857" Margin="0,4,0,0"
-                                           AutomationProperties.Name="{Binding StatsInfo.PortableZipDownloads, StringFormat='Broj preuzimanja Portable ZIP paketa: {0}'}"/>
+                                <TextBlock Text="{Binding StatsInfo.PortableZipDownloads}" FontSize="26" FontWeight="Bold" Foreground="#047857" Margin="0,4,0,0"/>
                             </StackPanel>
                         </Border>
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14" Margin="4,0,4,0">
                             <StackPanel>
-                                <TextBlock Text="{Binding Loc[StatsTotalLabel]}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                                <TextBlock Text="{Binding StatsInfo.TotalDownloads}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,0"
-                                           AutomationProperties.Name="{Binding StatsInfo.TotalDownloads, StringFormat='Ukupan broj preuzimanja izdanja: {0}'}"/>
+                                <TextBlock Text="{Binding Loc[StatsTotalLabel]}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding StatsInfo.TotalDownloads}" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
                             </StackPanel>
                         </Border>
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14" Margin="8,0,0,0">
                             <StackPanel>
-                                <TextBlock Text="Poslednje izdanje / Osveženo" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding Loc[StatsLatestLabel]}" FontWeight="SemiBold"/>
                                 <TextBlock Text="{Binding StatsInfo.LatestReleaseTag}" FontSize="17" FontWeight="Bold" Margin="0,4,0,0"/>
                                 <TextBlock Text="{Binding StatsInfo.LastUpdatedDisplay}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
                             </StackPanel>
@@ -750,8 +763,7 @@
 
                     <TextBlock Grid.Row="2" Text="{Binding StatsInfo.StatusNote}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
 
-                    <ListView Grid.Row="3" ItemsSource="{Binding StatsAssets}"
-                              AutomationProperties.Name="Tabela preuzetih paketa po GitHub izdanjima">
+                    <ListView Grid.Row="3" ItemsSource="{Binding StatsAssets}" AutomationProperties.Name="{Binding Loc[TabStats]}">
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}"/>
@@ -759,12 +771,12 @@
                         </ListView.ItemContainerStyle>
                         <ListView.View>
                             <GridView>
-                                <GridViewColumn Header="Izdanje (Tag)" Width="110" DisplayMemberBinding="{Binding ReleaseTag}"/>
-                                <GridViewColumn Header="Datoteka paketa" Width="320" DisplayMemberBinding="{Binding AssetName}"/>
-                                <GridViewColumn Header="Tip paketa" Width="130" DisplayMemberBinding="{Binding PackageType}"/>
-                                <GridViewColumn Header="Broj preuzimanja" Width="130" DisplayMemberBinding="{Binding DownloadCount}"/>
-                                <GridViewColumn Header="Veličina" Width="100" DisplayMemberBinding="{Binding SizeDisplay}"/>
-                                <GridViewColumn Header="Datum objave" Width="150" DisplayMemberBinding="{Binding PublishedDisplay}"/>
+                                <GridViewColumn Header="{Binding Loc[ColReleaseTag]}" Width="110" DisplayMemberBinding="{Binding ReleaseTag}"/>
+                                <GridViewColumn Header="{Binding Loc[ColAssetFile]}" Width="330" DisplayMemberBinding="{Binding AssetName}"/>
+                                <GridViewColumn Header="{Binding Loc[ColPackageType]}" Width="130" DisplayMemberBinding="{Binding PackageType}"/>
+                                <GridViewColumn Header="{Binding Loc[ColDownloadCount]}" Width="130" DisplayMemberBinding="{Binding DownloadCount}"/>
+                                <GridViewColumn Header="{Binding Loc[ColSize]}" Width="100" DisplayMemberBinding="{Binding SizeDisplay}"/>
+                                <GridViewColumn Header="{Binding Loc[ColPublished]}" Width="150" DisplayMemberBinding="{Binding PublishedDisplay}"/>
                             </GridView>
                         </ListView.View>
                     </ListView>
@@ -773,6 +785,37 @@
                         <TextBlock Text="{Binding Loc[StatsDisclaimer]}" FontSize="12.5" Foreground="#92400E" TextWrapping="Wrap"/>
                     </Border>
                 </Grid>
+            </TabItem>
+
+            <!-- TAB 12: HELP & ABOUT -->
+            <TabItem Header="{Binding Loc[TabHelp]}" AutomationProperties.Name="{Binding Loc[TabHelp]}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
+                    <StackPanel MaxWidth="880">
+                        <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[AppTitle]}" FontSize="22" FontWeight="Bold" Foreground="#1E3A8A"/>
+                                <TextBlock Text="{Binding Loc[HelpPlatformInfo]}" FontSize="14" FontWeight="SemiBold" Foreground="#1E40AF" Margin="0,4,0,2"/>
+                                <TextBlock Text="{Binding Loc[HelpAuthorInfo]}" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,2,0,2"/>
+                                <TextBlock Text="{Binding Loc[HelpLicenseInfo]}" FontSize="13.5" FontWeight="SemiBold" Foreground="#065F46" Margin="0,0,0,8"/>
+                                <TextBlock Text="{Binding Loc[HelpAuthorBio]}" FontSize="13.5" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <WrapPanel Margin="0,0,0,14">
+                            <Button Content="{Binding Loc[BtnOpenLicense]}" Command="{Binding OpenLicenseWindowCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                            <Button Content="{Binding Loc[BtnCheckUpdates]}" Command="{Binding CheckAppUpdatesCommand}"/>
+                            <Button Content="{Binding Loc[BtnUpdateYtDlp]}" Command="{Binding UpdateYtDlpCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                            <Button Content="{Binding Loc[StatsOpenRepoBtn]}" Command="{Binding OpenGitHubRepoCommand}"/>
+                            <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenDownloadsRootCommand}"/>
+                        </WrapPanel>
+
+                        <TextBlock Text="{Binding Loc[HelpAccessibilityTitle]}" FontSize="16" FontWeight="Bold" Margin="0,4,0,6"/>
+                        <TextBlock Text="{Binding Loc[HomeShortcutsBody]}" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,14"/>
+
+                        <TextBlock Text="{Binding Loc[HelpPlatformsTitle]}" FontSize="16" FontWeight="Bold" Margin="0,4,0,6"/>
+                        <TextBlock Text="{Binding Loc[HelpPlatformsBody]}" TextWrapping="Wrap" FontSize="13"/>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
     </DockPanel>

@@ -14,6 +14,8 @@ public sealed class UpdateCheckService
     public const string GitHubRepo = "Dare-Media-Downloader";
     public const string DefaultLatestReleaseApiUrl = $"https://api.github.com/repos/{GitHubOwner}/{GitHubRepo}/releases/latest";
     public const string RepositoryHtmlUrl = $"https://github.com/{GitHubOwner}/{GitHubRepo}";
+    public const string AuthorEmail = "dare.tadija@gmail.com";
+    public const string AuthorTelegramUrl = "https://t.me/Dare988";
 
     private static readonly HttpClient Http = CreateHttpClient();
 
@@ -29,9 +31,26 @@ public sealed class UpdateCheckService
     {
         get
         {
+            var infoAttr = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+            if (!string.IsNullOrWhiteSpace(infoAttr?.InformationalVersion))
+            {
+                var raw = infoAttr.InformationalVersion.Split('+')[0].Trim();
+                if (!string.IsNullOrWhiteSpace(raw)) return raw;
+            }
+
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v == null ? "3.0.3.1" : $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
+            if (v == null) return "4.0";
+            return v.Build == 0 && v.Revision <= 0
+                ? $"{v.Major}.{v.Minor}"
+                : (v.Revision <= 0 ? $"{v.Major}.{v.Minor}.{v.Build}" : $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}");
         }
+    }
+
+    public static bool IsInstalledEdition(string appDirectory)
+    {
+        if (File.Exists(Path.Combine(appDirectory, "portable.flag")))
+            return false;
+        return File.Exists(Path.Combine(appDirectory, "unins000.exe"));
     }
 
     public async Task<UpdateInfo> CheckForUpdatesAsync(string? customReleaseApiUrl = null, CancellationToken ct = default)
@@ -52,7 +71,7 @@ public sealed class UpdateCheckService
                     LatestVersion = current,
                     IsUpdateAvailable = false,
                     ReleasePageUrl = $"{RepositoryHtmlUrl}/releases",
-                    Message = $"Koristite verziju V{current}. Još nije objavljeno novije izdanje na GitHub-u."
+                    Message = $"Dare Media Downloader {current} (GitHub Releases)."
                 };
             }
 
@@ -68,7 +87,7 @@ public sealed class UpdateCheckService
                 LatestVersion = current,
                 IsUpdateAvailable = false,
                 ReleasePageUrl = $"{RepositoryHtmlUrl}/releases",
-                Message = $"Provera ažuriranja trenutno nije uspela: {ex.Message}"
+                Message = $"Update check failed: {ex.Message}"
             };
         }
     }
@@ -91,6 +110,7 @@ public sealed class UpdateCheckService
         }
 
         string zipUrl = string.Empty, zipName = string.Empty;
+        string setupUrl = string.Empty, setupName = string.Empty;
         string exeUrl = string.Empty, exeName = string.Empty;
 
         if (root.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
@@ -106,13 +126,24 @@ public sealed class UpdateCheckService
                     zipUrl = dlUrl;
                     zipName = name;
                 }
-                else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(exeUrl))
+                else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 {
-                    exeUrl = dlUrl;
-                    exeName = name;
+                    if (name.Contains("Setup", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(setupUrl))
+                    {
+                        setupUrl = dlUrl;
+                        setupName = name;
+                    }
+                    else if (string.IsNullOrWhiteSpace(exeUrl))
+                    {
+                        exeUrl = dlUrl;
+                        exeName = name;
+                    }
                 }
             }
         }
+
+        var chosenExeUrl = !string.IsNullOrWhiteSpace(setupUrl) ? setupUrl : exeUrl;
+        var chosenExeName = !string.IsNullOrWhiteSpace(setupName) ? setupName : exeName;
 
         var isNewer = CompareVersions(normalizedLatest, currentVersion) > 0;
         return new UpdateInfo
@@ -125,43 +156,58 @@ public sealed class UpdateCheckService
             ReleasePageUrl = htmlUrl,
             PortableZipUrl = zipUrl,
             PortableZipFileName = zipName,
-            ExeAssetUrl = exeUrl,
-            ExeAssetFileName = exeName,
+            ExeAssetUrl = chosenExeUrl,
+            ExeAssetFileName = chosenExeName,
             PublishedAt = publishedAt,
             Message = isNewer
-                ? $"Dostupna je nova verzija programa: V{normalizedLatest} (trenutna: V{currentVersion})."
-                : $"Koristite najnoviju verziju programa Dare Media Downloader (V{currentVersion})."
+                ? $"Nova verzija je dostupna: {normalizedLatest} (trenutna: {currentVersion})."
+                : $"Koristite najnoviju verziju programa Dare Media Downloader ({currentVersion})."
         };
     }
 
-    /// <summary>
-    /// Safely downloads the update package to %TEMP% and launches an external detached helper script
-    /// that waits for this process to exit, updates application files while preserving data/, and restarts the app.
-    /// Never overwrites running executables while the app is open.
-    /// </summary>
-    public async Task<(bool Success, string Message)> DownloadAndStagePortableUpdateAsync(
+    public async Task<(bool Success, string Message)> DownloadAndStageUpdateAsync(
         UpdateInfo info,
         string appDirectory,
         CancellationToken ct = default)
     {
-        if (!info.CanAutoUpdate)
-            return (false, "Nije pronađen paket za automatsko preuzimanje u ovom izdanju.");
+        bool installedMode = IsInstalledEdition(appDirectory);
+        string downloadUrl;
+        string fileName;
 
-        if (!PortablePathService.CanWriteToDirectory(appDirectory))
+        if (installedMode && !string.IsNullOrWhiteSpace(info.ExeAssetUrl) &&
+            info.ExeAssetFileName.Contains("Setup", StringComparison.OrdinalIgnoreCase))
+        {
+            downloadUrl = info.ExeAssetUrl;
+            fileName = info.ExeAssetFileName;
+        }
+        else if (!string.IsNullOrWhiteSpace(info.PortableZipUrl))
+        {
+            downloadUrl = info.PortableZipUrl;
+            fileName = info.PortableZipFileName;
+        }
+        else if (!string.IsNullOrWhiteSpace(info.ExeAssetUrl))
+        {
+            downloadUrl = info.ExeAssetUrl;
+            fileName = info.ExeAssetFileName;
+        }
+        else
+        {
+            return (false, "Nije pronađen paket za automatsko preuzimanje u ovom izdanju.");
+        }
+
+        if (!installedMode && !PortablePathService.CanWriteToDirectory(appDirectory))
         {
             return (false, "Folder programa nema dozvolu za pisanje. Preuzmite novu verziju ručno sa GitHub Releases stranice.");
         }
 
         var tempRoot = Path.Combine(Path.GetTempPath(), $"DMD_Update_{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempRoot);
-
-        var fileName = string.IsNullOrWhiteSpace(info.PreferredFileName) ? "update.zip" : info.PreferredFileName;
         var downloadedFile = Path.Combine(tempRoot, fileName);
 
         using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(15) })
         {
             dlClient.DefaultRequestHeaders.UserAgent.ParseAdd($"Dare-Media-Downloader/{CurrentAppVersion}");
-            using var resp = await dlClient.GetAsync(info.PreferredDownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
             resp.EnsureSuccessStatusCode();
 
             await using var src = await resp.Content.ReadAsStreamAsync(ct);
@@ -172,9 +218,18 @@ public sealed class UpdateCheckService
         var currentPid = Environment.ProcessId;
         var exeName = "Dare Media Downloader.exe";
         var helperScriptPath = Path.Combine(tempRoot, "apply_update.ps1");
-        var isZip = fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
-        var scriptContent = BuildPortableUpdaterScript(currentPid, downloadedFile, appDirectory, exeName, tempRoot, isZip);
+        string scriptContent;
+        if (installedMode && fileName.Contains("Setup", StringComparison.OrdinalIgnoreCase))
+        {
+            scriptContent = BuildSilentSetupUpdaterScript(currentPid, downloadedFile, appDirectory, exeName, tempRoot);
+        }
+        else
+        {
+            var isZip = fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+            scriptContent = BuildPortableUpdaterScript(currentPid, downloadedFile, appDirectory, exeName, tempRoot, isZip);
+        }
+
         await File.WriteAllTextAsync(helperScriptPath, scriptContent, Encoding.UTF8, ct);
 
         var psi = new ProcessStartInfo
@@ -190,7 +245,33 @@ public sealed class UpdateCheckService
         psi.ArgumentList.Add(helperScriptPath);
 
         Process.Start(psi);
-        return (true, "Ažuriranje je preuzeto. Program će se zatvoriti, bezbedno zameniti datoteke (čuvajući folder data) i ponovo se pokrenuti.");
+        return (true, "Ažuriranje je preuzeto. Program će se zatvoriti, bezbedno primeniti novu verziju (čuvajući sve korisničke podatke) i ponovo se pokrenuti.");
+    }
+
+    public static string BuildSilentSetupUpdaterScript(
+        int pid,
+        string setupExePath,
+        string targetDir,
+        string exeName,
+        string tempRoot)
+    {
+        string Esc(string s) => s.Replace("'", "''");
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'Stop'");
+        sb.AppendLine($"$pidToWait = {pid}");
+        sb.AppendLine($"$setup = '{Esc(setupExePath)}'");
+        sb.AppendLine($"$targetDir = '{Esc(targetDir.TrimEnd('\\'))}'");
+        sb.AppendLine($"$exeName = '{Esc(exeName)}'");
+        sb.AppendLine($"$tempRoot = '{Esc(tempRoot)}'");
+        sb.AppendLine("for ($i = 0; $i -lt 60; $i++) {");
+        sb.AppendLine("    if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) { break }");
+        sb.AppendLine("    Start-Sleep -Milliseconds 500");
+        sb.AppendLine("}");
+        sb.AppendLine("Start-Process -FilePath $setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /AUTOUPDATE=1' -Wait");
+        sb.AppendLine("Start-Process -FilePath (Join-Path $targetDir $exeName) -WorkingDirectory $targetDir");
+        sb.AppendLine("Start-Sleep -Seconds 2");
+        sb.AppendLine("Remove-Item -Path $tempRoot -Recurse -Force -ErrorAction SilentlyContinue");
+        return sb.ToString();
     }
 
     public static string BuildPortableUpdaterScript(
@@ -224,7 +305,7 @@ public sealed class UpdateCheckService
             sb.AppendLine("$nested = Get-ChildItem -Path $extractDir -Directory");
             sb.AppendLine("if ($nested.Count -eq 1 -and (Test-Path (Join-Path $nested[0].FullName $exeName))) { $sourceRoot = $nested[0].FullName }");
             sb.AppendLine("Get-ChildItem -Path $sourceRoot | ForEach-Object {");
-            sb.AppendLine("    if ($_.Name -ieq 'data') { return }"); // Preserve user SQLite data!
+            sb.AppendLine("    if ($_.Name -ieq 'data') { return }");
             sb.AppendLine("    $dest = Join-Path $targetDir $_.Name");
             sb.AppendLine("    Copy-Item -Path $_.FullName -Destination $dest -Recurse -Force");
             sb.AppendLine("}");
@@ -242,7 +323,7 @@ public sealed class UpdateCheckService
 
     public static string NormalizeVersion(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return "0.0.0.0";
+        if (string.IsNullOrWhiteSpace(raw)) return "0.0";
         var cleaned = raw.Trim().TrimStart('v', 'V');
         var dashIdx = cleaned.IndexOf('-');
         if (dashIdx > 0) cleaned = cleaned[..dashIdx];
@@ -251,10 +332,17 @@ public sealed class UpdateCheckService
 
     public static int CompareVersions(string latest, string current)
     {
-        var n1 = NormalizeVersion(latest);
-        var n2 = NormalizeVersion(current);
-        if (Version.TryParse(n1, out var v1) && Version.TryParse(n2, out var v2))
-            return v1.CompareTo(v2);
-        return string.Compare(n1, n2, StringComparison.OrdinalIgnoreCase);
+        static Version ToFourPart(string v)
+        {
+            var norm = NormalizeVersion(v);
+            var parts = norm.Split('.');
+            int a = parts.Length > 0 && int.TryParse(parts[0], out var p0) ? p0 : 0;
+            int b = parts.Length > 1 && int.TryParse(parts[1], out var p1) ? p1 : 0;
+            int c = parts.Length > 2 && int.TryParse(parts[2], out var p2) ? p2 : 0;
+            int d = parts.Length > 3 && int.TryParse(parts[3], out var p3) ? p3 : 0;
+            return new Version(a, b, c, d);
+        }
+
+        return ToFourPart(latest).CompareTo(ToFourPart(current));
     }
 }

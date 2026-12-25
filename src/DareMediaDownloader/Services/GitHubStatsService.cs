@@ -6,12 +6,12 @@ namespace DareMediaDownloader.Services;
 
 /// <summary>
 /// Fetches real public GitHub Releases download counts without requiring authentication or tokens.
-/// Caches the last successful result in SQLite for offline display.
+/// Excludes auxiliary metadata files (SHA256SUMS.txt, manifests) and caches the last successful result in SQLite.
 /// </summary>
 public sealed class GitHubStatsService
 {
     public const string ReleasesApiUrl =
-        $"https://api.github.com/repos/{UpdateCheckService.GitHubOwner}/{UpdateCheckService.GitHubRepo}/releases";
+        $"https://api.github.com/repos/{UpdateCheckService.GitHubOwner}/{UpdateCheckService.GitHubRepo}/releases?per_page=100";
 
     private static readonly HttpClient Http = CreateHttpClient();
     private readonly DatabaseService _database;
@@ -39,7 +39,7 @@ public sealed class GitHubStatsService
 
             var stats = ParseReleasesJson(json);
             stats.IsFromCache = false;
-            stats.StatusNote = $"Podaci uživo sa GitHub Releases API-ja (osveženo: {stats.LastUpdatedDisplay}).";
+            stats.StatusNote = $"GitHub Releases API ({stats.LastUpdatedDisplay})";
 
             var serialized = JsonSerializer.Serialize(stats);
             _database.SaveCachedStatsJson(serialized);
@@ -51,7 +51,7 @@ public sealed class GitHubStatsService
             if (cached != null)
             {
                 cached.IsFromCache = true;
-                cached.StatusNote = $"Nema veze sa GitHub-om ({ex.Message}). Prikazani su poslednji sačuvani stvarni podaci ({cached.LastUpdatedDisplay}).";
+                cached.StatusNote = $"Offline ({ex.Message}) — cached: {cached.LastUpdatedDisplay}";
                 return cached;
             }
 
@@ -59,7 +59,7 @@ public sealed class GitHubStatsService
             {
                 IsFromCache = true,
                 LastUpdatedUtc = DateTime.UtcNow,
-                StatusNote = $"Statistika trenutno nije dostupna bez internet konekcije ({ex.Message})."
+                StatusNote = $"Offline ({ex.Message})"
             };
         }
     }
@@ -115,6 +115,11 @@ public sealed class GitHubStatsService
             foreach (var asset in assetsProp.EnumerateArray())
             {
                 var assetName = asset.TryGetProperty("name", out var aName) ? aName.GetString() ?? string.Empty : string.Empty;
+                // Exclude auxiliary metadata files so automated checks never distort package download totals
+                if (assetName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ||
+                    assetName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
                 var dlCount = asset.TryGetProperty("download_count", out var dlProp) && dlProp.ValueKind == JsonValueKind.Number
                     ? dlProp.GetInt64()
                     : 0L;
@@ -126,7 +131,9 @@ public sealed class GitHubStatsService
                 if (assetName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 {
                     stats.ExeDownloads += dlCount;
-                    pkgType = "EXE paket";
+                    pkgType = assetName.Contains("Setup", StringComparison.OrdinalIgnoreCase)
+                        ? "Setup EXE"
+                        : "Standalone EXE";
                 }
                 else if (assetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
@@ -136,7 +143,7 @@ public sealed class GitHubStatsService
                 else
                 {
                     stats.OtherDownloads += dlCount;
-                    pkgType = "Ostalo";
+                    pkgType = "Other";
                 }
 
                 stats.Assets.Add(new ReleaseAssetStat

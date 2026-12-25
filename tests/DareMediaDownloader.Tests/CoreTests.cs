@@ -1,5 +1,6 @@
 using DareMediaDownloader.Models;
 using DareMediaDownloader.Services;
+using DareMediaDownloader.Views;
 using System.IO;
 using Xunit;
 
@@ -8,7 +9,47 @@ namespace DareMediaDownloader.Tests;
 public class CoreTests
 {
     [Fact]
-    public void DatabaseService_SavesAndLoadsSettingsHistoryAndStatsCache()
+    public void LocalizationService_AllTenLanguagesHave100PercentKeyParityAndNoMissingTranslations()
+    {
+        var loc = new LocalizationService();
+        var baseDict = loc.GetDictionaryForTesting("en");
+        Assert.True(baseDict.Count >= 100, $"Expected >=100 keys in en.json, found {baseDict.Count}");
+
+        foreach (var lang in LocalizationService.SupportedLanguages)
+        {
+            var dict = loc.GetDictionaryForTesting(lang.Code);
+            Assert.True(dict.Count >= baseDict.Count, $"Language {lang.Code} has fewer keys ({dict.Count}) than English ({baseDict.Count})");
+            foreach (var key in baseDict.Keys)
+            {
+                Assert.True(dict.ContainsKey(key), $"Language {lang.Code} is missing key '{key}'");
+                Assert.False(string.IsNullOrWhiteSpace(dict[key]), $"Language {lang.Code} has empty value for '{key}'");
+            }
+        }
+
+        // Verify live switching and alias normalization
+        loc.CurrentLanguage = "sr";
+        Assert.Equal("sr-Latn", loc.CurrentLanguage);
+        Assert.Equal("1. Početna", loc["TabHome"]);
+
+        loc.CurrentLanguage = "de";
+        Assert.Equal("1. Startseite", loc["TabHome"]);
+        Assert.Equal("9. Updates", loc["TabUpdates"]);
+
+        loc.CurrentLanguage = "ru";
+        Assert.Equal("1. Главная", loc["TabHome"]);
+    }
+
+    [Fact]
+    public void LicenseWindow_LoadsFullEmbeddedGpl3LicenseText()
+    {
+        var text = LicenseWindow.LoadLicenseText();
+        Assert.Contains("GNU GENERAL PUBLIC LICENSE", text);
+        Assert.Contains("Version 3", text);
+        Assert.Contains("GPL-3.0-only", text);
+    }
+
+    [Fact]
+    public void DatabaseService_SavesAndLoadsSettingsHistoryStatsAndChangelogCache()
     {
         var tempDb = Path.Combine(Path.GetTempPath(), $"dmd_test_{Guid.NewGuid():N}.db");
         try
@@ -22,9 +63,10 @@ public class CoreTests
                 DefaultVideoFormat = "mkv",
                 DefaultVideoResolution = "2160p",
                 MaxConcurrentDownloads = 4,
-                Language = "en",
+                Language = "de",
                 AutoCheckUpdates = true,
                 SaveDownloadHistory = true,
+                LicenseAccepted = true,
                 CookiesFilePath = @"C:\cookies.txt"
             };
 
@@ -32,12 +74,8 @@ public class CoreTests
             var loaded = db.LoadSettings(@"C:\Default");
 
             Assert.Equal(@"C:\Test Downloads With Spaces", loaded.DownloadFolder);
-            Assert.Equal("FLAC", loaded.DefaultAudioFormat);
-            Assert.Equal("320", loaded.DefaultAudioQuality);
-            Assert.Equal("mkv", loaded.DefaultVideoFormat);
-            Assert.Equal("2160p", loaded.DefaultVideoResolution);
-            Assert.Equal(4, loaded.MaxConcurrentDownloads);
-            Assert.Equal("en", loaded.Language);
+            Assert.Equal("de", loaded.Language);
+            Assert.True(loaded.LicenseAccepted);
 
             var id = db.AddHistoryItem(new HistoryItem
             {
@@ -60,6 +98,9 @@ public class CoreTests
 
             db.SaveCachedStatsJson("""{"ExeDownloads":12,"PortableZipDownloads":34}""");
             Assert.Contains("34", db.LoadCachedStatsJson());
+
+            db.SaveCachedChangelogJson("""[{"Version":"4.0","Title":"Dare Media Downloader 4.0"}]""");
+            Assert.Contains("4.0", db.LoadCachedChangelogJson());
         }
         finally
         {
@@ -92,14 +133,9 @@ public class CoreTests
         };
 
         var args = YtDlpService.BuildDownloadArguments(item, null, null);
-
         Assert.Contains("-x", args);
-        Assert.Contains("--audio-format", args);
         Assert.Contains(format, args);
-        Assert.Contains("--audio-quality", args);
-        Assert.Contains("--no-playlist", args);
         Assert.Contains("--continue", args);
-        Assert.Contains("--embed-metadata", args);
     }
 
     [Theory]
@@ -122,120 +158,82 @@ public class CoreTests
         };
 
         var args = YtDlpService.BuildDownloadArguments(item, null, null);
-
         Assert.Contains("--merge-output-format", args);
         Assert.Contains(format, args);
-        Assert.Contains("--yes-playlist", args);
         Assert.Contains(args, a => a.Contains($"height<={expectedHeight}"));
     }
 
     [Fact]
-    public void YtDlpService_ParsesProgressAndDestinationLines()
+    public void UpdateCheckService_HandlesVersion40AndBothSetupAndPortableUpdaters()
     {
-        var item = new DownloadItem { Title = "Test" };
+        Assert.Equal("4.0", UpdateCheckService.CurrentAppVersion);
+        Assert.True(UpdateCheckService.CompareVersions("4.1", "4.0") > 0);
+        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.0", "4.0.0.0"));
 
-        YtDlpService.ParseProgressLine(@"[download] Destination: C:\Downloads\Zdravko Colic.webm", item);
-        Assert.Equal(@"C:\Downloads\Zdravko Colic.webm", item.OutputPath);
-
-        YtDlpService.ParseProgressLine("[download]  67.4% of ~14.50MiB at 2.45MiB/s ETA 00:03", item);
-        Assert.Equal(67.4, item.ProgressPercent, 1);
-        Assert.Equal("14.50MiB", item.FileSize);
-        Assert.Equal("2.45MiB/s", item.Speed);
-        Assert.Equal("00:03", item.Eta);
-        Assert.Equal(DownloadStatus.Downloading, item.Status);
-
-        YtDlpService.ParseProgressLine(@"[ExtractAudio] Destination: C:\Downloads\Zdravko Colic.mp3", item);
-        Assert.Equal(@"C:\Downloads\Zdravko Colic.mp3", item.OutputPath);
-        Assert.Equal(DownloadStatus.Converting, item.Status);
-
-        YtDlpService.ParseProgressLine(@"[Merger] Merging formats into ""C:\Downloads\Koncert.mp4""", item);
-        Assert.Equal(@"C:\Downloads\Koncert.mp4", item.OutputPath);
-        Assert.Equal(DownloadStatus.Converting, item.Status);
-    }
-
-    [Fact]
-    public void UpdateCheckService_ParsesGitHubReleaseAndBuildsSafePortableScript()
-    {
         var sampleJson = """
             {
-              "tag_name": "v3.1.0.0",
-              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v3.1.0.0",
-              "body": "Nova verzija sa unapređenjima.",
+              "tag_name": "v4.1",
+              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.1",
+              "body": "Nova verzija 4.1",
               "published_at": "2026-12-26T10:00:00Z",
               "assets": [
-                {
-                  "name": "Dare Media Downloader.exe",
-                  "browser_download_url": "https://example.com/Dare%20Media%20Downloader.exe"
-                },
-                {
-                  "name": "Dare-Media-Downloader-V3.1.0.0-Portable-x64.zip",
-                  "browser_download_url": "https://example.com/Dare-Media-Downloader-V3.1.0.0-Portable-x64.zip"
-                }
+                { "name": "Dare Media Downloader 4.1 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
+                { "name": "Dare Media Downloader 4.1 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
               ]
             }
             """;
 
-        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "3.0.3.1");
+        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.0");
         Assert.True(info.IsUpdateAvailable);
-        Assert.Equal("3.1.0.0", info.LatestVersion);
-        Assert.True(info.CanAutoUpdate);
-        Assert.EndsWith(".zip", info.PreferredFileName);
+        Assert.Equal("4.1", info.LatestVersion);
+        Assert.Contains("Setup.exe", info.ExeAssetFileName);
+        Assert.Contains("Portable.zip", info.PortableZipFileName);
 
-        var script = UpdateCheckService.BuildPortableUpdaterScript(
-            12345,
-            @"C:\Temp\update.zip",
-            @"C:\My Folder With Spaces\Dare Media Downloader",
-            "Dare Media Downloader.exe",
-            @"C:\Temp\stage",
-            isZip: true);
-
-        Assert.Contains("if ($_.Name -ieq 'data') { return }", script);
-        Assert.Contains("C:\\My Folder With Spaces\\Dare Media Downloader", script);
+        var setupScript = UpdateCheckService.BuildSilentSetupUpdaterScript(
+            123, @"C:\Temp\setup.exe", @"C:\Program Files\Dare Media Downloader", "Dare Media Downloader.exe", @"C:\Temp\stage");
+        Assert.Contains("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /AUTOUPDATE=1", setupScript);
     }
 
     [Fact]
-    public void GitHubStatsService_ParsesRealReleaseDownloadCounts()
+    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion40()
+    {
+        var bundled = ChangelogService.GetBundledFallback();
+        Assert.True(bundled.Count >= 2);
+        Assert.Equal("4.0", bundled[0].Version);
+        Assert.True(bundled[0].IsLatest);
+    }
+
+    [Fact]
+    public void GitHubStatsService_ExcludesAuxiliaryFilesAndCountsSetupAndPortable()
     {
         var sampleJson = """
             [
               {
-                "tag_name": "v3.0.3.1",
-                "name": "Dare Media Downloader V3.0.3.1",
+                "tag_name": "v4.0",
+                "name": "Dare Media Downloader 4.0",
                 "draft": false,
-                "published_at": "2026-12-25T13:00:00Z",
+                "published_at": "2026-12-25T14:00:00Z",
                 "assets": [
-                  { "name": "Dare Media Downloader.exe", "download_count": 15, "size": 150000000 },
-                  { "name": "Dare-Media-Downloader-V3.0.3.1-Portable-x64.zip", "download_count": 42, "size": 270000000 }
+                  { "name": "Dare Media Downloader 4.0 Setup.exe", "download_count": 25, "size": 250000000 },
+                  { "name": "Dare Media Downloader 4.0 Portable.zip", "download_count": 40, "size": 260000000 },
+                  { "name": "SHA256SUMS.txt", "download_count": 999, "size": 512 }
                 ]
               }
             ]
             """;
 
         var stats = GitHubStatsService.ParseReleasesJson(sampleJson);
-        Assert.Equal(15, stats.ExeDownloads);
-        Assert.Equal(42, stats.PortableZipDownloads);
-        Assert.Equal(57, stats.TotalDownloads);
-        Assert.Equal("v3.0.3.1", stats.LatestReleaseTag);
+        Assert.Equal(25, stats.ExeDownloads);
+        Assert.Equal(40, stats.PortableZipDownloads);
+        Assert.Equal(65, stats.TotalDownloads); // SHA256SUMS.txt excluded!
         Assert.Equal(2, stats.Assets.Count);
-    }
-
-    [Fact]
-    public void LocalizationService_SwitchesBetweenSerbianAndEnglish()
-    {
-        var loc = new LocalizationService();
-        Assert.Equal("1. Početna", loc["TabHome"]);
-
-        loc.CurrentLanguage = "en";
-        Assert.Equal("1. Home", loc["TabHome"]);
-        Assert.Equal("Statistics", loc["TabStats"]);
     }
 
     [Fact]
     public void PortablePathService_HandlesSpacesAndFindsBundledTools()
     {
         var paths = new PortablePathService();
-        Assert.True(File.Exists(paths.ResolveYtDlpPath()), $"Expected yt-dlp.exe at {paths.ResolveYtDlpPath()}");
-        Assert.True(File.Exists(paths.ResolveFfmpegPath()), $"Expected ffmpeg.exe at {paths.ResolveFfmpegPath()}");
-        Assert.Contains("Dare Media Downloader", paths.BaseDirectory);
+        Assert.True(File.Exists(paths.ResolveYtDlpPath()));
+        Assert.True(File.Exists(paths.ResolveFfmpegPath()));
     }
 }

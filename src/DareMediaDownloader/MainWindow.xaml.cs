@@ -28,6 +28,12 @@ public partial class MainWindow : Window
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        if (!_viewModel.EnsureLicenseAccepted(this))
+        {
+            Close();
+            return;
+        }
+
         await _viewModel.InitializeAsync();
         QuickInputBox.Focus();
     }
@@ -36,7 +42,14 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.F1)
         {
-            _viewModel.SelectedTabIndex = 8;
+            _viewModel.SelectedTabIndex = 11; // Help & About
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.N)
+        {
+            _viewModel.SelectedTabIndex = 9; // What's New / Changelog
             e.Handled = true;
             return;
         }
@@ -54,7 +67,7 @@ public partial class MainWindow : Window
                 case Key.D7: case Key.NumPad7: _viewModel.SelectedTabIndex = 6; e.Handled = true; break;
                 case Key.D8: case Key.NumPad8: _viewModel.SelectedTabIndex = 7; e.Handled = true; break;
                 case Key.D9: case Key.NumPad9: _viewModel.SelectedTabIndex = 8; e.Handled = true; break;
-                case Key.D0: case Key.NumPad0: _viewModel.SelectedTabIndex = 9; e.Handled = true; break;
+                case Key.D0: case Key.NumPad0: _viewModel.SelectedTabIndex = 10; e.Handled = true; break;
                 case Key.F:
                     FocusSearch();
                     e.Handled = true;
@@ -117,7 +130,7 @@ public partial class MainWindow : Window
         if (e.Key == Key.Space && sender is ListView lv && lv.SelectedItem is MediaSearchResult item)
         {
             item.IsSelected = !item.IsSelected;
-            _announcer.Announce(item.IsSelected ? $"Označeno: {item.Title}" : $"Poništen izbor: {item.Title}");
+            _announcer.Announce(item.IsSelected ? $"+ {item.Title}" : $"- {item.Title}");
             e.Handled = true;
         }
     }

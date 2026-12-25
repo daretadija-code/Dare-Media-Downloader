@@ -1,0 +1,85 @@
+<Window x:Class="DareMediaDownloader.Views.LicenseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding [LicenseWindowTitle]}"
+        Width="740" Height="620"
+        MinWidth="560" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource AppBgBrush}"
+        ShowInTaskbar="False"
+        AutomationProperties.Name="{Binding [LicenseWindowTitle]}"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Loaded="Window_Loaded">
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   Text="{Binding [LicenseHeader]}"
+                   FontSize="20" FontWeight="Bold"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   Margin="0,0,0,4"
+                   AutomationProperties.HeadingLevel="Level1"/>
+
+        <TextBlock Grid.Row="1"
+                   Text="{Binding [LicenseKeyboardHint]}"
+                   FontSize="12.5"
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,10"/>
+
+        <!-- Read-only TextBox with caret visible so NVDA/JAWS users can read line-by-line with arrow keys -->
+        <TextBox x:Name="LicenseTextBox"
+                 Grid.Row="2"
+                 IsReadOnly="True"
+                 IsReadOnlyCaretVisible="True"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 VerticalScrollBarVisibility="Auto"
+                 HorizontalScrollBarVisibility="Disabled"
+                 VerticalContentAlignment="Top"
+                 Padding="14"
+                 FontFamily="Consolas, Segoe UI"
+                 FontSize="12.5"
+                 Background="White"
+                 AutomationProperties.Name="{Binding [LicenseTextLabel]}"
+                 AutomationProperties.HelpText="{Binding [LicenseKeyboardHint]}"/>
+
+        <Grid Grid.Row="3" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                <Button Content="Email (dare.tadija@gmail.com)" Click="EmailButton_Click"
+                        AutomationProperties.Name="Pošalji email autoru"/>
+                <Button Content="Telegram (@Dare988)" Click="TelegramButton_Click"
+                        AutomationProperties.Name="Otvori Telegram profil autora"/>
+            </WrapPanel>
+
+            <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                <Button x:Name="AgreeButton"
+                        Content="I _Agree"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        MinWidth="120"
+                        IsDefault="True"
+                        Click="AgreeButton_Click"
+                        AutomationProperties.Name="I Agree (Alt+A)"
+                        AutomationProperties.AcceleratorKey="Alt+A"/>
+                <Button x:Name="CancelButton"
+                        Content="{Binding [BtnClose]}"
+                        MinWidth="100"
+                        IsCancel="True"
+                        Click="CancelButton_Click"
+                        Margin="0"
+                        AutomationProperties.Name="{Binding [BtnClose]}"/>
+            </WrapPanel>
+        </Grid>
+    </Grid>
+</Window>

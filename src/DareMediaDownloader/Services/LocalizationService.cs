@@ -1,160 +1,69 @@
 using System.ComponentModel;
+using System.IO;
+using System.Reflection;
+using System.Text.Json;
 
 namespace DareMediaDownloader.Services;
 
+public sealed record LanguageOption(string Code, string NativeName)
+{
+    public override string ToString() => NativeName;
+}
+
 public sealed class LocalizationService : INotifyPropertyChanged
 {
-    private string _currentLanguage = "sr";
+    public static readonly IReadOnlyList<LanguageOption> SupportedLanguages =
+    [
+        new("sr-Latn", "Srpski (latinica)"),
+        new("sr-Cyrl", "Српски (ћирилица)"),
+        new("en", "English"),
+        new("hr", "Hrvatski"),
+        new("bs", "Bosanski"),
+        new("de", "Deutsch"),
+        new("fr", "Français"),
+        new("es", "Español"),
+        new("it", "Italiano"),
+        new("ru", "Русский")
+    ];
 
-    private static readonly Dictionary<string, string> Serbian = new()
+    private readonly Dictionary<string, Dictionary<string, string>> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _englishFallback = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _current = new(StringComparer.OrdinalIgnoreCase);
+    private string _currentLanguage = "sr-Latn";
+
+    public LocalizationService()
     {
-        ["AppTitle"] = "Dare Media Downloader V3.0.3.1",
-        ["AppSubtitle"] = "Autor: Darko Tadić — Besplatan, portabilan i pristupačan program za audio i video sadržaj (GNU GPL-3.0-only)",
-        ["MenuProgram"] = "_Program",
-        ["MenuTabs"] = "_Kartice",
-        ["MenuTools"] = "_Alati",
-        ["MenuHelp"] = "_Pomoć",
-        ["MenuOpenFolder"] = "Otvori _folder za preuzimanje",
-        ["MenuExit"] = "_Izlaz (Alt+F4)",
-        ["MenuCheckUpdates"] = "Proveri _ažuriranje programa",
-        ["MenuUpdateYtDlp"] = "Ažuriraj _yt-dlp komponentu",
-        ["MenuRefreshStats"] = "Osveži _statistiku sa GitHub-a",
-        ["BtnQuickSearch"] = "Pretraga (Ctrl+F)",
-        ["BtnOpenFolder"] = "Otvori folder",
+        _englishFallback = LoadLanguageDictionary("en");
+        _current = LoadLanguageDictionary("sr-Latn");
+        if (_current.Count == 0) _current = _englishFallback;
+    }
 
-        ["TabHome"] = "1. Početna",
-        ["TabSearch"] = "2. Pretraživanje",
-        ["TabAudio"] = "3. Audio",
-        ["TabVideo"] = "4. Video",
-        ["TabPlaylists"] = "5. Plejliste",
-        ["TabDownloads"] = "6. Preuzimanja",
-        ["TabHistory"] = "7. Istorija",
-        ["TabSettings"] = "8. Podešavanja",
-        ["TabHelp"] = "9. Pomoć i informacije",
-        ["TabStats"] = "Statistika",
-
-        ["HomeWelcome"] = "Dobrodošli u Dare Media Downloader V3.0.3.1",
-        ["HomeDesc"] = "Pretražujte pevače, pesme, albume, plejliste i emisije ili nalepite direktan link za preuzimanje.",
-        ["HomeQuickLabel"] = "_Brza pretraga ili URL adresa (pevač, pesma, plejlista ili link):",
-        ["BtnSearchContent"] = "Pretraži sadržaj",
-        ["BtnDownloadAudio"] = "Preuzmi Audio (MP3)",
-        ["BtnDownloadVideo"] = "Preuzmi Video",
-
-        ["SearchQueryLabel"] = "_Pojam za pretragu (pevač, pesma, album, grupa, plejlista, emisija):",
-        ["SearchScopeLabel"] = "_Izvor i tip pretrage:",
-        ["SearchLimitLabel"] = "_Broj:",
-        ["BtnSearch"] = "Pretraži",
-        ["BtnDownloadSelectedAudio"] = "Preuzmi izabrano (Audio)",
-        ["BtnDownloadSelectedVideo"] = "Preuzmi izabrano (Video)",
-        ["BtnOpenPlaylist"] = "Otvori plejlistu",
-        ["BtnSelectAll"] = "Izaberi sve",
-        ["BtnClearSelection"] = "Poništi izbor",
-
-        ["CtxDownloadAudio"] = "Preuzmi kao Audio",
-        ["CtxDownloadVideo"] = "Preuzmi kao Video",
-        ["CtxAddToQueueAudio"] = "Dodaj u red preuzimanja (Audio)",
-        ["CtxAddToQueueVideo"] = "Dodaj u red preuzimanja (Video)",
-        ["CtxCopyLink"] = "Kopiraj link",
-        ["CtxShowInfo"] = "Prikaži informacije",
-        ["CtxOpenPlaylist"] = "Otvori u kartici Plejliste",
-
-        ["StatsTitle"] = "Statistika preuzimanja aplikacije (GitHub Releases)",
-        ["StatsExeLabel"] = "Preuzimanja EXE paketa",
-        ["StatsZipLabel"] = "Preuzimanja Portable ZIP paketa",
-        ["StatsTotalLabel"] = "Ukupno preuzimanja izdanja",
-        ["StatsRefreshBtn"] = "Osveži statistiku",
-        ["StatsOpenRepoBtn"] = "Otvori GitHub repozitorijum",
-        ["StatsDisclaimer"] = "Napomena: Prikazani podaci potiču direktno sa javnog GitHub Releases API-ja bez potrebe za prijavom ili tokenom. Broj preuzimanja predstavlja broj preuzimanja datoteka izdanja i ne predstavlja pouzdanu evidenciju jedinstvenih korisnika.",
-
-        ["SettingsTitle"] = "Podešavanja programa",
-        ["BtnSaveSettings"] = "Sačuvaj podešavanja",
-        ["BtnResetSettings"] = "Vrati podrazumevana podešavanja",
-
-        ["HelpAuthorBio"] = "Dare Media Downloader je besplatan, otvorenog koda (GNU GPL-3.0-only) projekat namenjen pretraživanju i preuzimanju audio i video sadržaja. Autor programa, Darko Tadić, nije profesionalni programer, već ljubitelj računara, telefona i razvoja korisnih, pristupačnih aplikacija.",
-        ["BtnCheckUpdates"] = "Proveri novu verziju programa",
-        ["BtnUpdateYtDlp"] = "Proveri / Ažuriraj yt-dlp",
-        ["Ready"] = "Spremno za rad."
-    };
-
-    private static readonly Dictionary<string, string> English = new()
+    public static string NormalizeLanguageCode(string? code)
     {
-        ["AppTitle"] = "Dare Media Downloader V3.0.3.1",
-        ["AppSubtitle"] = "Author: Darko Tadić — Free, portable and accessible audio & video downloader (GNU GPL-3.0-only)",
-        ["MenuProgram"] = "_Program",
-        ["MenuTabs"] = "_Tabs",
-        ["MenuTools"] = "_Tools",
-        ["MenuHelp"] = "_Help",
-        ["MenuOpenFolder"] = "Open _Downloads Folder",
-        ["MenuExit"] = "E_xit (Alt+F4)",
-        ["MenuCheckUpdates"] = "Check for _App Updates",
-        ["MenuUpdateYtDlp"] = "Update _yt-dlp Engine",
-        ["MenuRefreshStats"] = "Refresh GitHub _Statistics",
-        ["BtnQuickSearch"] = "Search (Ctrl+F)",
-        ["BtnOpenFolder"] = "Open Folder",
+        if (string.IsNullOrWhiteSpace(code)) return "sr-Latn";
+        var c = code.Trim();
+        if (c.Equals("sr", StringComparison.OrdinalIgnoreCase) || c.Equals("sr-latn", StringComparison.OrdinalIgnoreCase))
+            return "sr-Latn";
+        if (c.Equals("sr-cyrl", StringComparison.OrdinalIgnoreCase))
+            return "sr-Cyrl";
 
-        ["TabHome"] = "1. Home",
-        ["TabSearch"] = "2. Search",
-        ["TabAudio"] = "3. Audio",
-        ["TabVideo"] = "4. Video",
-        ["TabPlaylists"] = "5. Playlists",
-        ["TabDownloads"] = "6. Downloads",
-        ["TabHistory"] = "7. History",
-        ["TabSettings"] = "8. Settings",
-        ["TabHelp"] = "9. Help & About",
-        ["TabStats"] = "Statistics",
-
-        ["HomeWelcome"] = "Welcome to Dare Media Downloader V3.0.3.1",
-        ["HomeDesc"] = "Search artists, songs, albums, playlists, and videos or paste a direct URL to download.",
-        ["HomeQuickLabel"] = "_Quick search or URL (artist, song, playlist, or link):",
-        ["BtnSearchContent"] = "Search Content",
-        ["BtnDownloadAudio"] = "Download Audio (MP3)",
-        ["BtnDownloadVideo"] = "Download Video",
-
-        ["SearchQueryLabel"] = "_Search query (artist, song, album, band, playlist, show):",
-        ["SearchScopeLabel"] = "_Source and search type:",
-        ["SearchLimitLabel"] = "_Limit:",
-        ["BtnSearch"] = "Search",
-        ["BtnDownloadSelectedAudio"] = "Download Selected (Audio)",
-        ["BtnDownloadSelectedVideo"] = "Download Selected (Video)",
-        ["BtnOpenPlaylist"] = "Open Playlist",
-        ["BtnSelectAll"] = "Select All",
-        ["BtnClearSelection"] = "Clear Selection",
-
-        ["CtxDownloadAudio"] = "Download as Audio",
-        ["CtxDownloadVideo"] = "Download as Video",
-        ["CtxAddToQueueAudio"] = "Add to Download Queue (Audio)",
-        ["CtxAddToQueueVideo"] = "Add to Download Queue (Video)",
-        ["CtxCopyLink"] = "Copy Link",
-        ["CtxShowInfo"] = "Show Details",
-        ["CtxOpenPlaylist"] = "Open in Playlists Tab",
-
-        ["StatsTitle"] = "Application Download Statistics (GitHub Releases)",
-        ["StatsExeLabel"] = "EXE Package Downloads",
-        ["StatsZipLabel"] = "Portable ZIP Downloads",
-        ["StatsTotalLabel"] = "Total Release Downloads",
-        ["StatsRefreshBtn"] = "Refresh Statistics",
-        ["StatsOpenRepoBtn"] = "Open GitHub Repository",
-        ["StatsDisclaimer"] = "Note: Statistics are fetched directly from the public GitHub Releases API without requiring login or a token. Download counts represent raw release asset downloads and do not represent unique users.",
-
-        ["SettingsTitle"] = "Application Settings",
-        ["BtnSaveSettings"] = "Save Settings",
-        ["BtnResetSettings"] = "Reset to Defaults",
-
-        ["HelpAuthorBio"] = "Dare Media Downloader is a free, open-source (GNU GPL-3.0-only) project for searching and downloading audio and video content. The author, Darko Tadić, is not a professional programmer, but an enthusiast of computers, phones, and building useful, accessible applications.",
-        ["BtnCheckUpdates"] = "Check for App Updates",
-        ["BtnUpdateYtDlp"] = "Check / Update yt-dlp",
-        ["Ready"] = "Ready."
-    };
+        var match = SupportedLanguages.FirstOrDefault(l => l.Code.Equals(c, StringComparison.OrdinalIgnoreCase));
+        return match?.Code ?? "en";
+    }
 
     public string CurrentLanguage
     {
         get => _currentLanguage;
         set
         {
-            var normalized = string.Equals(value, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "sr";
-            if (_currentLanguage != normalized)
+            var normalized = NormalizeLanguageCode(value);
+            if (!string.Equals(_currentLanguage, normalized, StringComparison.OrdinalIgnoreCase))
             {
                 _currentLanguage = normalized;
+                var loaded = LoadLanguageDictionary(normalized);
+                if (loaded.Count > 0)
+                    _current = loaded;
+
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentLanguage)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
             }
@@ -165,9 +74,45 @@ public sealed class LocalizationService : INotifyPropertyChanged
     {
         get
         {
-            var dict = _currentLanguage == "en" ? English : Serbian;
-            return dict.TryGetValue(key, out var val) ? val : key;
+            if (_current.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val))
+                return val;
+            if (_englishFallback.TryGetValue(key, out var enVal) && !string.IsNullOrWhiteSpace(enVal))
+                return enVal;
+            return key;
         }
+    }
+
+    public IReadOnlyDictionary<string, string> GetDictionaryForTesting(string code) =>
+        LoadLanguageDictionary(NormalizeLanguageCode(code));
+
+    private Dictionary<string, string> LoadLanguageDictionary(string code)
+    {
+        if (_cache.TryGetValue(code, out var existing))
+            return existing;
+
+        var asm = Assembly.GetExecutingAssembly();
+        var suffix = $".Resources.Localization.{code}.json";
+        var resName = asm.GetManifestResourceNames()
+            .FirstOrDefault(n => n.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+
+        if (resName != null)
+        {
+            using var stream = asm.GetManifestResourceStream(resName);
+            if (stream != null)
+            {
+                using var reader = new StreamReader(stream);
+                var json = reader.ReadToEnd();
+                var parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+                if (parsed != null)
+                {
+                    var ci = new Dictionary<string, string>(parsed, StringComparer.OrdinalIgnoreCase);
+                    _cache[code] = ci;
+                    return ci;
+                }
+            }
+        }
+
+        return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

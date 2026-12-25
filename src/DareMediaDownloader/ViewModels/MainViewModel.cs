@@ -1,5 +1,6 @@
 using DareMediaDownloader.Models;
 using DareMediaDownloader.Services;
+using DareMediaDownloader.Views;
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -17,6 +18,7 @@ public sealed class MainViewModel : ViewModelBase
     private readonly DownloadManagerService _downloadManager;
     private readonly UpdateCheckService _updateChecker;
     private readonly GitHubStatsService _statsService;
+    private readonly ChangelogService _changelogService;
     private readonly AccessibilityAnnouncer _announcer;
     private AppSettings _settings;
 
@@ -40,7 +42,7 @@ public sealed class MainViewModel : ViewModelBase
     private string _audioUrlInput = string.Empty;
     private AudioFormatPreset _selectedAudioPreset;
     private bool _audioIsPlaylist;
-    private string _audioInspectedInfo = "Unesite URL adresu ili naziv pesme/izvođača i kliknite na Analiziraj ili Preuzmi Audio.";
+    private string _audioInspectedInfo = "URL / Search -> Inspect / Download Audio.";
 
     // Video Tab
     private string _videoUrlInput = string.Empty;
@@ -48,11 +50,11 @@ public sealed class MainViewModel : ViewModelBase
     private VideoResolutionOption _selectedVideoResolution;
     private bool _videoExtractAudioOnly;
     private bool _videoIsPlaylist;
-    private string _videoInspectedInfo = "Unesite URL adresu videa i izaberite format i rezoluciju.";
+    private string _videoInspectedInfo = "URL -> Inspect / Download Video.";
 
     // Playlist Tab
     private string _playlistInput = string.Empty;
-    private string _playlistStatusInfo = "Nalepite link plejliste ili ukucajte naziv izvođača za pretragu plejlista.";
+    private string _playlistStatusInfo = "Playlist URL / Artist search.";
     private MediaSearchResult? _selectedPlaylistItem;
     private bool _playlistDownloadAsAudio = true;
     private AudioFormatPreset _playlistAudioPreset;
@@ -73,15 +75,22 @@ public sealed class MainViewModel : ViewModelBase
     private string _settingsVideoFormat = "mp4";
     private string _settingsVideoResolution = "1080p";
     private int _settingsMaxConcurrentDownloads = 2;
-    private string _settingsLanguage = "sr";
+    private LanguageOption _settingsSelectedLanguage;
     private bool _settingsAutoCheckUpdates = true;
     private bool _settingsSaveDownloadHistory = true;
     private string _settingsCookiesFilePath = string.Empty;
 
-    // Help / About & Statistics Tab
-    private string _ytDlpVersion = "Proveravanje...";
-    private string _ffmpegStatus = "Proveravanje...";
+    // Updates, Changelog, Stats, Help
+    private string _ytDlpVersion = "...";
+    private string _ffmpegStatus = "...";
     private string _updateStatusText = string.Empty;
+    private UpdateInfo? _latestUpdateInfo;
+    private string _latestCheckedVersionDisplay = "4.0";
+    private string _latestReleaseNotesDisplay = string.Empty;
+    private bool _canApplyUpdate;
+
+    private ChangelogEntry? _selectedChangelogEntry;
+    private string _changelogStatusNote = string.Empty;
     private GitHubStatsInfo _statsInfo = new();
 
     public LocalizationService Loc { get; } = new();
@@ -89,6 +98,7 @@ public sealed class MainViewModel : ViewModelBase
     public ObservableCollection<MediaSearchResult> PlaylistItems { get; } = [];
     public ObservableCollection<DownloadItem> Downloads => _downloadManager.Downloads;
     public ObservableCollection<HistoryItem> HistoryItems { get; } = [];
+    public ObservableCollection<ChangelogEntry> ChangelogEntries { get; } = [];
     public ObservableCollection<ReleaseAssetStat> StatsAssets { get; } = [];
 
     public IReadOnlyList<AudioFormatPreset> AudioPresets => SupportedFormatOptions.AudioPresets;
@@ -98,21 +108,26 @@ public sealed class MainViewModel : ViewModelBase
     public IReadOnlyList<VideoResolutionOption> VideoResolutions => SupportedFormatOptions.VideoResolutions;
     public IReadOnlyList<int> SearchLimitOptions { get; } = [10, 20, 30, 50];
     public IReadOnlyList<int> ConcurrencyOptions { get; } = [1, 2, 3, 4, 5];
-    public IReadOnlyList<string> LanguageOptions { get; } = ["sr", "en"];
+    public IReadOnlyList<LanguageOption> LanguageOptions => LocalizationService.SupportedLanguages;
 
     public IReadOnlyList<SearchScopeOption> SearchScopes { get; } =
     [
-        new(SearchScope.YouTubeVideosAndPlaylists, "YouTube – Pesme, Video i Plejliste"),
-        new(SearchScope.YouTubeVideosOnly, "YouTube – Samo pesme i video"),
-        new(SearchScope.YouTubePlaylistsOnly, "YouTube – Samo plejliste"),
-        new(SearchScope.SoundCloud, "SoundCloud – Audio pretraga")
+        new(SearchScope.YouTubeVideosAndPlaylists, "YouTube – Video & Playlists"),
+        new(SearchScope.YouTubeVideosOnly, "YouTube – Video / Audio"),
+        new(SearchScope.YouTubePlaylistsOnly, "YouTube – Playlists"),
+        new(SearchScope.SoundCloud, "SoundCloud – Audio")
     ];
 
     public string AppVersion => UpdateCheckService.CurrentAppVersion;
+    public string EditionModeDisplay => UpdateCheckService.IsInstalledEdition(_paths.BaseDirectory)
+        ? "Installed (Windows Setup x64)"
+        : "Portable (Self-Contained x64)";
     public string RepositoryUrl => UpdateCheckService.RepositoryHtmlUrl;
     public string DataStorageInfo => _paths.IsPortableDataMode
-        ? $"Portabilni režim: {_paths.DataDirectory}"
-        : $"Korisnički folder (rezervni režim): {_paths.DataDirectory}";
+        ? $"Portable data: {_paths.DataDirectory}"
+        : $"User data: {_paths.DataDirectory}";
+
+    public bool IsLicenseAccepted => _settings.LicenseAccepted;
 
     public int SelectedTabIndex { get => _selectedTabIndex; set => SetProperty(ref _selectedTabIndex, value); }
     public string StatusMessage { get => _statusMessage; set => SetProperty(ref _statusMessage, value); }
@@ -167,7 +182,20 @@ public sealed class MainViewModel : ViewModelBase
     public string SettingsVideoFormat { get => _settingsVideoFormat; set => SetProperty(ref _settingsVideoFormat, value); }
     public string SettingsVideoResolution { get => _settingsVideoResolution; set => SetProperty(ref _settingsVideoResolution, value); }
     public int SettingsMaxConcurrentDownloads { get => _settingsMaxConcurrentDownloads; set => SetProperty(ref _settingsMaxConcurrentDownloads, value); }
-    public string SettingsLanguage { get => _settingsLanguage; set => SetProperty(ref _settingsLanguage, value); }
+    public LanguageOption SettingsSelectedLanguage
+    {
+        get => _settingsSelectedLanguage;
+        set
+        {
+            if (SetProperty(ref _settingsSelectedLanguage, value) && value != null)
+            {
+                Loc.CurrentLanguage = value.Code;
+                _settings.Language = value.Code;
+                _database.SaveSettings(_settings);
+                AnnounceAndSetStatus($"{Loc["SettingsLanguageLabel"].Replace("_", "")} {value.NativeName}");
+            }
+        }
+    }
     public bool SettingsAutoCheckUpdates { get => _settingsAutoCheckUpdates; set => SetProperty(ref _settingsAutoCheckUpdates, value); }
     public bool SettingsSaveDownloadHistory { get => _settingsSaveDownloadHistory; set => SetProperty(ref _settingsSaveDownloadHistory, value); }
     public string SettingsCookiesFilePath { get => _settingsCookiesFilePath; set => SetProperty(ref _settingsCookiesFilePath, value); }
@@ -175,6 +203,12 @@ public sealed class MainViewModel : ViewModelBase
     public string YtDlpVersion { get => _ytDlpVersion; set => SetProperty(ref _ytDlpVersion, value); }
     public string FfmpegStatus { get => _ffmpegStatus; set => SetProperty(ref _ffmpegStatus, value); }
     public string UpdateStatusText { get => _updateStatusText; set => SetProperty(ref _updateStatusText, value); }
+    public string LatestCheckedVersionDisplay { get => _latestCheckedVersionDisplay; set => SetProperty(ref _latestCheckedVersionDisplay, value); }
+    public string LatestReleaseNotesDisplay { get => _latestReleaseNotesDisplay; set => SetProperty(ref _latestReleaseNotesDisplay, value); }
+    public bool CanApplyUpdate { get => _canApplyUpdate; set => SetProperty(ref _canApplyUpdate, value); }
+
+    public ChangelogEntry? SelectedChangelogEntry { get => _selectedChangelogEntry; set => SetProperty(ref _selectedChangelogEntry, value); }
+    public string ChangelogStatusNote { get => _changelogStatusNote; set => SetProperty(ref _changelogStatusNote, value); }
 
     public GitHubStatsInfo StatsInfo
     {
@@ -238,10 +272,14 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand ResetSettingsCommand { get; }
 
     public ICommand CheckAppUpdatesCommand { get; }
+    public ICommand ApplyAppUpdateCommand { get; }
     public ICommand UpdateYtDlpCommand { get; }
+    public ICommand RefreshChangelogCommand { get; }
+    public ICommand CopyChangelogNotesCommand { get; }
     public ICommand OpenDownloadsRootCommand { get; }
     public ICommand RefreshStatsCommand { get; }
     public ICommand OpenGitHubRepoCommand { get; }
+    public ICommand OpenLicenseWindowCommand { get; }
 
     public MainViewModel(
         PortablePathService paths,
@@ -255,8 +293,17 @@ public sealed class MainViewModel : ViewModelBase
         _announcer = announcer;
         _updateChecker = new UpdateCheckService();
         _statsService = new GitHubStatsService(_database);
+        _changelogService = new ChangelogService(_database);
 
         _settings = _database.LoadSettings(_paths.DefaultDownloadDirectory);
+        // If installer already recorded license acceptance during Setup, honor it
+        if (!_settings.LicenseAccepted && File.Exists(Path.Combine(_paths.BaseDirectory, "license_accepted.flag")))
+        {
+            _settings.LicenseAccepted = true;
+            _database.SaveSettings(_settings);
+        }
+
+        _settingsSelectedLanguage = ResolveLanguageOption(_settings.Language);
         ApplySettingsToUi();
 
         _selectedSearchScope = SearchScopes[0];
@@ -275,7 +322,7 @@ public sealed class MainViewModel : ViewModelBase
         _downloadManager = new DownloadManagerService(_ytDlp, _database, () => _settings, AnnounceAndSetStatus);
         _downloadManager.HistoryUpdated += () => Application.Current?.Dispatcher.BeginInvoke(LoadHistory);
 
-        // Bind commands
+        // Commands
         QuickSearchCommand = new AsyncRelayCommand(QuickSearchAsync);
         QuickDownloadAudioCommand = new RelayCommand(() => QuickDownload(MediaDownloadKind.Audio));
         QuickDownloadVideoCommand = new RelayCommand(() => QuickDownload(MediaDownloadKind.Video));
@@ -288,8 +335,8 @@ public sealed class MainViewModel : ViewModelBase
         CopySearchLinkCommand = new RelayCommand(() => CopyItemLink(SelectedSearchResult));
         ShowSearchInfoCommand = new RelayCommand(() => ShowItemDetails(SelectedSearchResult));
         OpenSearchItemAsPlaylistCommand = new AsyncRelayCommand(OpenSelectedSearchPlaylistAsync);
-        SelectAllSearchCommand = new RelayCommand(() => SetAllSelection(SearchResults, true, "Izabrani su svi rezultati pretrage."));
-        ClearSearchSelectionCommand = new RelayCommand(() => SetAllSelection(SearchResults, false, "Poništen je izbor rezultata pretrage."));
+        SelectAllSearchCommand = new RelayCommand(() => SetAllSelection(SearchResults, true, Loc["BtnSelectAll"]));
+        ClearSearchSelectionCommand = new RelayCommand(() => SetAllSelection(SearchResults, false, Loc["BtnClearSelection"]));
 
         InspectAudioUrlCommand = new AsyncRelayCommand(() => InspectUrlForTabAsync(AudioUrlInput, isAudioTab: true));
         DownloadAudioTabCommand = new RelayCommand(DownloadFromAudioTab);
@@ -298,8 +345,8 @@ public sealed class MainViewModel : ViewModelBase
         DownloadVideoTabCommand = new RelayCommand(DownloadFromVideoTab);
 
         LoadPlaylistCommand = new AsyncRelayCommand(LoadPlaylistAsync);
-        SelectAllPlaylistCommand = new RelayCommand(() => SetAllSelection(PlaylistItems, true, "Izabrane su sve stavke u plejlisti."));
-        ClearPlaylistSelectionCommand = new RelayCommand(() => SetAllSelection(PlaylistItems, false, "Poništen je izbor u plejlisti."));
+        SelectAllPlaylistCommand = new RelayCommand(() => SetAllSelection(PlaylistItems, true, Loc["BtnSelectAll"]));
+        ClearPlaylistSelectionCommand = new RelayCommand(() => SetAllSelection(PlaylistItems, false, Loc["BtnClearSelection"]));
         DownloadSelectedPlaylistCommand = new RelayCommand(DownloadSelectedPlaylistItems);
         DownloadEntirePlaylistCommand = new RelayCommand(DownloadEntirePlaylist);
         CopyPlaylistLinkCommand = new RelayCommand(() => CopyItemLink(SelectedPlaylistItem));
@@ -313,7 +360,7 @@ public sealed class MainViewModel : ViewModelBase
         ClearCompletedDownloadsCommand = new RelayCommand(() =>
         {
             var count = _downloadManager.ClearCompleted();
-            AnnounceAndSetStatus($"Uklonjeno završenih stavki iz liste: {count}.");
+            AnnounceAndSetStatus($"{Loc["BtnClearCompleted"]}: {count}.");
         });
 
         RefreshHistoryCommand = new RelayCommand(LoadHistory);
@@ -328,29 +375,99 @@ public sealed class MainViewModel : ViewModelBase
         ResetSettingsCommand = new RelayCommand(ResetSettings);
 
         CheckAppUpdatesCommand = new AsyncRelayCommand(() => CheckAppUpdatesAsync(showUpToDateDialog: true));
+        ApplyAppUpdateCommand = new AsyncRelayCommand(ApplyPendingUpdateAsync);
         UpdateYtDlpCommand = new AsyncRelayCommand(UpdateYtDlpAsync);
+        RefreshChangelogCommand = new AsyncRelayCommand(() => RefreshChangelogAsync(announce: true));
+        CopyChangelogNotesCommand = new RelayCommand(CopySelectedChangelogNotes);
         OpenDownloadsRootCommand = new RelayCommand(() => OpenFolderInExplorer(_settings.DownloadFolder));
         RefreshStatsCommand = new AsyncRelayCommand(() => RefreshStatsAsync(announce: true));
         OpenGitHubRepoCommand = new RelayCommand(() => OpenUrlInBrowser(UpdateCheckService.RepositoryHtmlUrl));
+        OpenLicenseWindowCommand = new RelayCommand(() => ShowLicenseDialog(requireAcceptance: false));
 
+        StatusMessage = Loc["Ready"];
         LoadHistory();
+
         var cachedStats = _statsService.LoadCachedStats();
-        if (cachedStats != null)
-            StatsInfo = cachedStats;
+        if (cachedStats != null) StatsInfo = cachedStats;
+
+        var cachedChangelog = _changelogService.LoadCached();
+        PopulateChangelog(cachedChangelog.Count > 0 ? cachedChangelog : ChangelogService.GetBundledFallback());
+    }
+
+    public bool EnsureLicenseAccepted(Window owner)
+    {
+        if (_settings.LicenseAccepted) return true;
+        var win = new LicenseWindow(Loc, requireAcceptance: true) { Owner = owner };
+        var res = win.ShowDialog();
+        if (res == true && win.Accepted)
+        {
+            _settings.LicenseAccepted = true;
+            _database.SaveSettings(_settings);
+            return true;
+        }
+        return false;
+    }
+
+    public void ShowLicenseDialog(bool requireAcceptance)
+    {
+        var win = new LicenseWindow(Loc, requireAcceptance)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+        if (win.ShowDialog() == true && win.Accepted)
+        {
+            _settings.LicenseAccepted = true;
+            _database.SaveSettings(_settings);
+            AnnounceAndSetStatus("License accepted (I Agree).");
+        }
     }
 
     public async Task InitializeAsync()
     {
-        FfmpegStatus = _ytDlp.IsFfmpegAvailable() ? "Dostupan (ugrađen)" : "Nije pronađen u tools folderu";
+        FfmpegStatus = _ytDlp.IsFfmpegAvailable() ? "OK (bundled)" : "Missing in tools/";
         YtDlpVersion = await _ytDlp.GetVersionAsync();
 
-        // Auto-refresh public GitHub statistics in background
         _ = RefreshStatsAsync(announce: false);
+        _ = RefreshChangelogAsync(announce: false);
 
         if (_settings.AutoCheckUpdates)
         {
             await CheckAppUpdatesAsync(showUpToDateDialog: false);
         }
+    }
+
+    private async Task RefreshChangelogAsync(bool announce)
+    {
+        try
+        {
+            var (entries, _, note) = await _changelogService.FetchChangelogAsync();
+            PopulateChangelog(entries);
+            ChangelogStatusNote = note;
+            if (announce) AnnounceAndSetStatus(note);
+        }
+        catch (Exception ex)
+        {
+            if (announce) AnnounceAndSetStatus(ex.Message);
+        }
+    }
+
+    private void PopulateChangelog(List<ChangelogEntry> entries)
+    {
+        ChangelogEntries.Clear();
+        foreach (var e in entries) ChangelogEntries.Add(e);
+        if (ChangelogEntries.Count > 0)
+            SelectedChangelogEntry = ChangelogEntries[0];
+    }
+
+    private void CopySelectedChangelogNotes()
+    {
+        if (SelectedChangelogEntry == null) return;
+        try
+        {
+            Clipboard.SetText($"{SelectedChangelogEntry.Title} ({SelectedChangelogEntry.PublishedDateDisplay})\n\n{SelectedChangelogEntry.Body}");
+            AnnounceAndSetStatus($"{Loc["BtnCopyReleaseNotes"]}: {SelectedChangelogEntry.Title}");
+        }
+        catch { }
     }
 
     private async Task RefreshStatsAsync(bool announce)
@@ -362,13 +479,12 @@ public sealed class MainViewModel : ViewModelBase
             if (announce)
             {
                 AnnounceAndSetStatus(
-                    $"Statistika osvežena. EXE preuzimanja: {stats.ExeDownloads}, Portable ZIP preuzimanja: {stats.PortableZipDownloads}, ukupno: {stats.TotalDownloads}.");
+                    $"{Loc["StatsTitle"]}: EXE={stats.ExeDownloads}, ZIP={stats.PortableZipDownloads}, Total={stats.TotalDownloads}.");
             }
         }
         catch (Exception ex)
         {
-            if (announce)
-                AnnounceAndSetStatus($"Greška pri učitavanju statistike: {ex.Message}");
+            if (announce) AnnounceAndSetStatus(ex.Message);
         }
     }
 
@@ -376,23 +492,19 @@ public sealed class MainViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(QuickInput))
         {
-            AnnounceAndSetStatus("Unesite naziv pevača, pesme, plejliste ili link.");
+            AnnounceAndSetStatus(Loc["HomeQuickLabel"].Replace("_", ""));
             return;
         }
 
         SearchQuery = QuickInput.Trim();
-        SelectedTabIndex = 1; // Pretraživanje
+        SelectedTabIndex = 1;
         await ExecuteSearchAsync();
     }
 
     private void QuickDownload(MediaDownloadKind kind)
     {
         var input = QuickInput.Trim();
-        if (string.IsNullOrWhiteSpace(input))
-        {
-            AnnounceAndSetStatus("Unesite URL adresu ili pojam za pretragu.");
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(input)) return;
 
         if (!IsHttpUrl(input))
         {
@@ -412,19 +524,15 @@ public sealed class MainViewModel : ViewModelBase
             EnqueueMediaItem(input, input, string.Empty, "Web", MediaDownloadKind.Video, _settings.DefaultVideoFormat.ToLowerInvariant(), _settings.DefaultVideoResolution, isPlaylist: input.Contains("list=", StringComparison.OrdinalIgnoreCase));
         }
 
-        SelectedTabIndex = 5; // Preuzimanja
+        SelectedTabIndex = 5;
     }
 
     private async Task ExecuteSearchAsync()
     {
-        if (string.IsNullOrWhiteSpace(SearchQuery))
-        {
-            AnnounceAndSetStatus("Unesite pojam za pretragu (pevač, pesma, album, plejlista ili emisija).");
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(SearchQuery)) return;
 
         IsBusy = true;
-        AnnounceAndSetStatus($"Pretraživanje u toku za: {SearchQuery}...");
+        AnnounceAndSetStatus($"{Loc["BtnSearch"]}: {SearchQuery}...");
 
         try
         {
@@ -441,16 +549,16 @@ public sealed class MainViewModel : ViewModelBase
             if (SearchResults.Count > 0)
             {
                 SelectedSearchResult = SearchResults[0];
-                AnnounceAndSetStatus($"Pretraga završena. Pronađeno rezultata: {SearchResults.Count}.");
+                AnnounceAndSetStatus($"{SearchResults.Count} results.");
             }
             else
             {
-                AnnounceAndSetStatus("Nisu pronađeni rezultati za zadati upit.");
+                AnnounceAndSetStatus("0 results.");
             }
         }
         catch (Exception ex)
         {
-            AnnounceAndSetStatus($"Greška pri pretrazi: {ex.Message}");
+            AnnounceAndSetStatus(ex.Message);
         }
         finally
         {
@@ -464,100 +572,67 @@ public sealed class MainViewModel : ViewModelBase
         if (chosen.Count == 0 && SelectedSearchResult != null)
             chosen.Add(SelectedSearchResult);
 
-        if (chosen.Count == 0)
-        {
-            AnnounceAndSetStatus("Izaberite bar jedan rezultat pretrage za preuzimanje.");
-            return;
-        }
+        if (chosen.Count == 0) return;
 
         foreach (var item in chosen)
         {
             if (kind == MediaDownloadKind.Audio)
             {
-                EnqueueMediaItem(
-                    item.Title, item.Url, item.Author, item.Source,
-                    MediaDownloadKind.Audio,
-                    SearchAudioPreset.Format, SearchAudioPreset.Quality,
-                    item.IsPlaylist);
+                EnqueueMediaItem(item.Title, item.Url, item.Author, item.Source, MediaDownloadKind.Audio,
+                    SearchAudioPreset.Format, SearchAudioPreset.Quality, item.IsPlaylist);
             }
             else
             {
-                EnqueueMediaItem(
-                    item.Title, item.Url, item.Author, item.Source,
-                    MediaDownloadKind.Video,
-                    SearchVideoFormat.Id, SearchVideoResolution.Id,
-                    item.IsPlaylist);
+                EnqueueMediaItem(item.Title, item.Url, item.Author, item.Source, MediaDownloadKind.Video,
+                    SearchVideoFormat.Id, SearchVideoResolution.Id, item.IsPlaylist);
             }
         }
 
-        AnnounceAndSetStatus($"Dodato u listu preuzimanja: {chosen.Count} stavki.");
-        if (switchTab)
-            SelectedTabIndex = 5; // Preuzimanja
+        AnnounceAndSetStatus($"+{chosen.Count}");
+        if (switchTab) SelectedTabIndex = 5;
     }
 
     private void CopyItemLink(MediaSearchResult? item)
     {
-        if (item == null || string.IsNullOrWhiteSpace(item.Url))
-        {
-            AnnounceAndSetStatus("Nije izabrana nijedna stavka za kopiranje linka.");
-            return;
-        }
-
+        if (item == null || string.IsNullOrWhiteSpace(item.Url)) return;
         try
         {
             Clipboard.SetText(item.Url);
-            AnnounceAndSetStatus($"Link je kopiran u privremenu memoriju: {item.Title}");
+            AnnounceAndSetStatus($"{Loc["CtxCopyLink"]}: {item.Title}");
         }
-        catch (Exception ex)
-        {
-            AnnounceAndSetStatus($"Kopiranje linka nije uspelo: {ex.Message}");
-        }
+        catch { }
     }
 
     private void ShowItemDetails(MediaSearchResult? item)
     {
-        if (item == null)
-        {
-            AnnounceAndSetStatus("Izaberite stavku za prikaz informacija.");
-            return;
-        }
-
+        if (item == null) return;
         var details =
-            $"Naziv: {item.Title}\n" +
-            $"Izvođač / Autor: {(string.IsNullOrWhiteSpace(item.Author) ? "-" : item.Author)}\n" +
-            $"Trajanje: {item.DurationDisplay}\n" +
-            $"Vrsta sadržaja: {item.ContentType}\n" +
-            $"Izvor: {item.Source}\n" +
-            (item.PlaylistItemCount.HasValue ? $"Broj stavki u plejlisti: {item.PlaylistItemCount.Value}\n" : string.Empty) +
+            $"{Loc["ColTitle"]}: {item.Title}\n" +
+            $"Author: {(string.IsNullOrWhiteSpace(item.Author) ? "-" : item.Author)}\n" +
+            $"Duration: {item.DurationDisplay}\n" +
+            $"{Loc["ColKind"]}: {item.ContentType}\n" +
+            $"Source: {item.Source}\n" +
+            (item.PlaylistItemCount.HasValue ? $"Items: {item.PlaylistItemCount.Value}\n" : string.Empty) +
             $"URL: {item.Url}";
 
-        MessageBox.Show(details, "Informacije o sadržaju – Dare Media Downloader", MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBox.Show(details, Loc["CtxShowInfo"], MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private async Task OpenSelectedSearchPlaylistAsync()
     {
         var target = SelectedSearchResult ?? SearchResults.FirstOrDefault(r => r.IsSelected);
-        if (target == null)
-        {
-            AnnounceAndSetStatus("Izaberite plejlistu iz rezultata pretrage.");
-            return;
-        }
+        if (target == null) return;
 
         PlaylistInput = target.Url;
-        SelectedTabIndex = 4; // Plejliste
+        SelectedTabIndex = 4;
         await LoadPlaylistAsync();
     }
 
     private async Task InspectUrlForTabAsync(string input, bool isAudioTab)
     {
-        if (string.IsNullOrWhiteSpace(input))
-        {
-            AnnounceAndSetStatus("Unesite URL adresu za analizu.");
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(input)) return;
 
         IsBusy = true;
-        AnnounceAndSetStatus("Analiziranje sadržaja u toku...");
         try
         {
             var query = input.Trim();
@@ -577,17 +652,10 @@ public sealed class MainViewModel : ViewModelBase
                 }
             }
 
-            if (info == null)
-            {
-                var msg = "Nije moguće učitati podatke za uneti link.";
-                if (isAudioTab) AudioInspectedInfo = msg;
-                else VideoInspectedInfo = msg;
-                AnnounceAndSetStatus(msg);
-                return;
-            }
+            if (info == null) return;
 
-            var sizePart = string.IsNullOrWhiteSpace(info.FileSizeEstimate) ? "Nije dostupna unapred" : info.FileSizeEstimate;
-            var summary = $"Naziv: {info.Title} | Izvođač/Autor: {(string.IsNullOrWhiteSpace(info.Author) ? "-" : info.Author)} | Trajanje: {info.DurationDisplay} | Veličina: {sizePart} | Izvor: {info.Source}";
+            var sizePart = string.IsNullOrWhiteSpace(info.FileSizeEstimate) ? "-" : info.FileSizeEstimate;
+            var summary = $"{info.Title} | {(string.IsNullOrWhiteSpace(info.Author) ? "-" : info.Author)} | {info.DurationDisplay} | {sizePart} | {info.Source}";
             if (isAudioTab)
             {
                 AudioInspectedInfo = summary;
@@ -598,11 +666,11 @@ public sealed class MainViewModel : ViewModelBase
                 VideoInspectedInfo = summary;
                 if (info.IsPlaylist) VideoIsPlaylist = true;
             }
-            AnnounceAndSetStatus($"Analiza završena: {info.Title}");
+            AnnounceAndSetStatus(info.Title);
         }
         catch (Exception ex)
         {
-            AnnounceAndSetStatus($"Greška pri analizi: {ex.Message}");
+            AnnounceAndSetStatus(ex.Message);
         }
         finally
         {
@@ -613,100 +681,57 @@ public sealed class MainViewModel : ViewModelBase
     private void DownloadFromAudioTab()
     {
         var input = AudioUrlInput.Trim();
-        if (string.IsNullOrWhiteSpace(input))
-        {
-            AnnounceAndSetStatus("Unesite URL adresu u kartici Audio.");
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(input)) return;
 
         var url = IsHttpUrl(input) ? input : $"ytsearch1:{input}";
-        EnqueueMediaItem(
-            input, url, string.Empty, "Audio",
-            MediaDownloadKind.Audio,
-            SelectedAudioPreset.Format,
-            SelectedAudioPreset.Quality,
-            AudioIsPlaylist);
-
+        EnqueueMediaItem(input, url, string.Empty, "Audio", MediaDownloadKind.Audio,
+            SelectedAudioPreset.Format, SelectedAudioPreset.Quality, AudioIsPlaylist);
         SelectedTabIndex = 5;
     }
 
     private void DownloadFromVideoTab()
     {
         var input = VideoUrlInput.Trim();
-        if (string.IsNullOrWhiteSpace(input))
-        {
-            AnnounceAndSetStatus("Unesite URL adresu u kartici Video.");
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(input)) return;
 
         var url = IsHttpUrl(input) ? input : $"ytsearch1:{input}";
-
         if (VideoExtractAudioOnly)
         {
             var preset = SupportedFormatOptions.FindAudioPreset(_settings.DefaultAudioFormat, _settings.DefaultAudioQuality);
-            EnqueueMediaItem(
-                $"{input} (Izdvojen zvuk)", url, string.Empty, "Video -> Audio",
-                MediaDownloadKind.Audio,
-                preset.Format,
-                preset.Quality,
-                VideoIsPlaylist);
+            EnqueueMediaItem($"{input} (Audio)", url, string.Empty, "Video -> Audio", MediaDownloadKind.Audio,
+                preset.Format, preset.Quality, VideoIsPlaylist);
         }
         else
         {
-            EnqueueMediaItem(
-                input, url, string.Empty, "Video",
-                MediaDownloadKind.Video,
-                SelectedVideoFormat.Id,
-                SelectedVideoResolution.Id,
-                VideoIsPlaylist);
+            EnqueueMediaItem(input, url, string.Empty, "Video", MediaDownloadKind.Video,
+                SelectedVideoFormat.Id, SelectedVideoResolution.Id, VideoIsPlaylist);
         }
-
         SelectedTabIndex = 5;
     }
 
     private async Task LoadPlaylistAsync()
     {
         var input = PlaylistInput.Trim();
-        if (string.IsNullOrWhiteSpace(input))
-        {
-            AnnounceAndSetStatus("Unesite link plejliste ili pojam za pretragu plejlista.");
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(input)) return;
 
         IsBusy = true;
-        AnnounceAndSetStatus("Učitavanje plejliste u toku...");
         try
         {
-            List<MediaSearchResult> items;
-            if (IsHttpUrl(input))
-            {
-                items = await _ytDlp.LoadPlaylistItemsAsync(input, 200, _settings.CookiesFilePath);
-            }
-            else
-            {
-                items = await _ytDlp.SearchAsync(input, SearchScope.YouTubePlaylistsOnly, 20, _settings.CookiesFilePath);
-            }
+            var items = IsHttpUrl(input)
+                ? await _ytDlp.LoadPlaylistItemsAsync(input, 200, _settings.CookiesFilePath)
+                : await _ytDlp.SearchAsync(input, SearchScope.YouTubePlaylistsOnly, 20, _settings.CookiesFilePath);
 
             PlaylistItems.Clear();
-            foreach (var it in items)
-                PlaylistItems.Add(it);
+            foreach (var it in items) PlaylistItems.Add(it);
 
-            if (PlaylistItems.Count > 0)
-            {
-                SelectedPlaylistItem = PlaylistItems[0];
-                PlaylistStatusInfo = $"Učitano stavki: {PlaylistItems.Count}. Označite željene stavke ili preuzmite celu plejlistu.";
-                AnnounceAndSetStatus(PlaylistStatusInfo);
-            }
-            else
-            {
-                PlaylistStatusInfo = "Nisu pronađene stavke u zadatoj plejlisti.";
-                AnnounceAndSetStatus(PlaylistStatusInfo);
-            }
+            if (PlaylistItems.Count > 0) SelectedPlaylistItem = PlaylistItems[0];
+            PlaylistStatusInfo = $"{PlaylistItems.Count} items.";
+            AnnounceAndSetStatus(PlaylistStatusInfo);
         }
         catch (Exception ex)
         {
-            PlaylistStatusInfo = $"Greška pri učitavanju plejliste: {ex.Message}";
-            AnnounceAndSetStatus(PlaylistStatusInfo);
+            PlaylistStatusInfo = ex.Message;
+            AnnounceAndSetStatus(ex.Message);
         }
         finally
         {
@@ -717,14 +742,8 @@ public sealed class MainViewModel : ViewModelBase
     private void DownloadSelectedPlaylistItems()
     {
         var chosen = PlaylistItems.Where(p => p.IsSelected).ToList();
-        if (chosen.Count == 0 && SelectedPlaylistItem != null)
-            chosen.Add(SelectedPlaylistItem);
-
-        if (chosen.Count == 0)
-        {
-            AnnounceAndSetStatus("Izaberite bar jednu stavku iz plejliste.");
-            return;
-        }
+        if (chosen.Count == 0 && SelectedPlaylistItem != null) chosen.Add(SelectedPlaylistItem);
+        if (chosen.Count == 0) return;
 
         foreach (var item in chosen)
         {
@@ -739,8 +758,6 @@ public sealed class MainViewModel : ViewModelBase
                     PlaylistVideoFormat.Id, PlaylistVideoResolution.Id, item.IsPlaylist);
             }
         }
-
-        AnnounceAndSetStatus($"Dodato stavki iz plejliste u preuzimanja: {chosen.Count}.");
         SelectedTabIndex = 5;
     }
 
@@ -750,41 +767,21 @@ public sealed class MainViewModel : ViewModelBase
         if (IsHttpUrl(input))
         {
             if (PlaylistDownloadAsAudio)
-            {
-                EnqueueMediaItem($"Plejlista ({input})", input, string.Empty, "Plejlista",
-                    MediaDownloadKind.Audio, PlaylistAudioPreset.Format, PlaylistAudioPreset.Quality, isPlaylist: true);
-            }
+                EnqueueMediaItem($"Playlist ({input})", input, string.Empty, "Playlist", MediaDownloadKind.Audio,
+                    PlaylistAudioPreset.Format, PlaylistAudioPreset.Quality, isPlaylist: true);
             else
-            {
-                EnqueueMediaItem($"Plejlista ({input})", input, string.Empty, "Plejlista",
-                    MediaDownloadKind.Video, PlaylistVideoFormat.Id, PlaylistVideoResolution.Id, isPlaylist: true);
-            }
-
+                EnqueueMediaItem($"Playlist ({input})", input, string.Empty, "Playlist", MediaDownloadKind.Video,
+                    PlaylistVideoFormat.Id, PlaylistVideoResolution.Id, isPlaylist: true);
             SelectedTabIndex = 5;
             return;
         }
 
-        if (PlaylistItems.Count == 0)
-        {
-            AnnounceAndSetStatus("Prvo učitajte plejlistu.");
-            return;
-        }
-
-        foreach (var item in PlaylistItems)
-            item.IsSelected = true;
-
+        if (PlaylistItems.Count == 0) return;
+        foreach (var item in PlaylistItems) item.IsSelected = true;
         DownloadSelectedPlaylistItems();
     }
 
-    private void EnqueueMediaItem(
-        string title,
-        string url,
-        string author,
-        string source,
-        MediaDownloadKind kind,
-        string format,
-        string quality,
-        bool isPlaylist)
+    private void EnqueueMediaItem(string title, string url, string author, string source, MediaDownloadKind kind, string format, string quality, bool isPlaylist)
     {
         var targetDir = string.IsNullOrWhiteSpace(_settings.DownloadFolder)
             ? _paths.DefaultDownloadDirectory
@@ -804,7 +801,7 @@ public sealed class MainViewModel : ViewModelBase
         };
 
         _downloadManager.Enqueue(item);
-        AnnounceAndSetStatus($"Dodato u red za preuzimanje: {title}");
+        AnnounceAndSetStatus($"+ {title}");
     }
 
     private void OpenSelectedDownloadFolder()
@@ -819,7 +816,6 @@ public sealed class MainViewModel : ViewModelBase
                 return;
             }
         }
-
         OpenFolderInExplorer(SelectedDownload?.TargetDirectory ?? _settings.DownloadFolder);
     }
 
@@ -827,8 +823,7 @@ public sealed class MainViewModel : ViewModelBase
     {
         var items = _database.GetHistory(HistoryFilter);
         HistoryItems.Clear();
-        foreach (var h in items)
-            HistoryItems.Add(h);
+        foreach (var h in items) HistoryItems.Add(h);
     }
 
     private void OpenSelectedHistoryFolder()
@@ -838,7 +833,6 @@ public sealed class MainViewModel : ViewModelBase
             OpenFolderInExplorer(_settings.DownloadFolder);
             return;
         }
-
         var path = SelectedHistoryItem.OutputPath;
         var dir = File.Exists(path) ? Path.GetDirectoryName(path) : path;
         OpenFolderInExplorer(string.IsNullOrWhiteSpace(dir) ? _settings.DownloadFolder : dir);
@@ -851,16 +845,8 @@ public sealed class MainViewModel : ViewModelBase
             ? MediaDownloadKind.Video
             : MediaDownloadKind.Audio;
 
-        EnqueueMediaItem(
-            SelectedHistoryItem.Title,
-            SelectedHistoryItem.Url,
-            SelectedHistoryItem.Author,
-            SelectedHistoryItem.Source,
-            kind,
-            SelectedHistoryItem.Format,
-            SelectedHistoryItem.Quality,
-            isPlaylist: false);
-
+        EnqueueMediaItem(SelectedHistoryItem.Title, SelectedHistoryItem.Url, SelectedHistoryItem.Author,
+            SelectedHistoryItem.Source, kind, SelectedHistoryItem.Format, SelectedHistoryItem.Quality, false);
         SelectedTabIndex = 5;
     }
 
@@ -869,49 +855,36 @@ public sealed class MainViewModel : ViewModelBase
         if (SelectedHistoryItem == null) return;
         _database.DeleteHistoryItem(SelectedHistoryItem.Id);
         LoadHistory();
-        AnnounceAndSetStatus("Stavka je obrisana iz istorije.");
     }
 
     private void ClearAllHistory()
     {
-        var res = MessageBox.Show(
-            "Da li ste sigurni da želite da obrišete celu istoriju preuzimanja?",
-            "Dare Media Downloader",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
+        var res = MessageBox.Show(Loc["BtnClearHistory"] + "?", Loc["AppTitle"], MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (res != MessageBoxResult.Yes) return;
-
         _database.ClearHistory();
         LoadHistory();
-        AnnounceAndSetStatus("Istorija preuzimanja je obrisana.");
     }
 
     private void BrowseDownloadFolder()
     {
         var dlg = new OpenFolderDialog
         {
-            Title = "Izaberite podrazumevani folder za preuzimanje",
+            Title = Loc["SettingsFolderLabel"].Replace("_", ""),
             InitialDirectory = Directory.Exists(SettingsDownloadFolder) ? SettingsDownloadFolder : _paths.DefaultDownloadDirectory
         };
         if (dlg.ShowDialog() == true)
-        {
             SettingsDownloadFolder = dlg.FolderName;
-            AnnounceAndSetStatus($"Izabran folder: {SettingsDownloadFolder}");
-        }
     }
 
     private void BrowseCookiesFile()
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Izaberite cookies.txt datoteku (opciono)",
-            Filter = "Tekstualne datoteke (*.txt)|*.txt|Sve datoteke (*.*)|*.*"
+            Title = Loc["SettingsCookiesLabel"].Replace("_", ""),
+            Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*"
         };
         if (dlg.ShowDialog() == true)
-        {
             SettingsCookiesFilePath = dlg.FileName;
-        }
     }
 
     private void SaveSettings()
@@ -924,7 +897,7 @@ public sealed class MainViewModel : ViewModelBase
         _settings.DefaultVideoFormat = SettingsVideoFormat;
         _settings.DefaultVideoResolution = SettingsVideoResolution;
         _settings.MaxConcurrentDownloads = Math.Clamp(SettingsMaxConcurrentDownloads, 1, 5);
-        _settings.Language = SettingsLanguage;
+        _settings.Language = SettingsSelectedLanguage?.Code ?? "sr-Latn";
         _settings.AutoCheckUpdates = SettingsAutoCheckUpdates;
         _settings.SaveDownloadHistory = SettingsSaveDownloadHistory;
         _settings.CookiesFilePath = SettingsCookiesFilePath?.Trim() ?? string.Empty;
@@ -947,15 +920,19 @@ public sealed class MainViewModel : ViewModelBase
         PlaylistVideoFormat = defaultVideoFmt;
         PlaylistVideoResolution = defaultVideoRes;
 
-        AnnounceAndSetStatus("Podešavanja su uspešno sačuvana.");
+        AnnounceAndSetStatus(Loc["BtnSaveSettings"] + " — OK.");
     }
 
     private void ResetSettings()
     {
-        _settings = new AppSettings { DownloadFolder = _paths.DefaultDownloadDirectory };
+        _settings = new AppSettings
+        {
+            DownloadFolder = _paths.DefaultDownloadDirectory,
+            LicenseAccepted = _settings.LicenseAccepted
+        };
         _database.SaveSettings(_settings);
         ApplySettingsToUi();
-        AnnounceAndSetStatus("Podešavanja su vraćena na podrazumevane vrednosti.");
+        AnnounceAndSetStatus(Loc["BtnResetSettings"] + " — OK.");
     }
 
     private void ApplySettingsToUi()
@@ -966,70 +943,89 @@ public sealed class MainViewModel : ViewModelBase
         SettingsVideoFormat = _settings.DefaultVideoFormat;
         SettingsVideoResolution = _settings.DefaultVideoResolution;
         SettingsMaxConcurrentDownloads = _settings.MaxConcurrentDownloads;
-        SettingsLanguage = _settings.Language;
+        _settingsSelectedLanguage = ResolveLanguageOption(_settings.Language);
+        OnPropertyChanged(nameof(SettingsSelectedLanguage));
         SettingsAutoCheckUpdates = _settings.AutoCheckUpdates;
         SettingsSaveDownloadHistory = _settings.SaveDownloadHistory;
         SettingsCookiesFilePath = _settings.CookiesFilePath;
-        Loc.CurrentLanguage = _settings.Language;
+        Loc.CurrentLanguage = _settingsSelectedLanguage.Code;
+    }
+
+    private static LanguageOption ResolveLanguageOption(string? code)
+    {
+        var norm = LocalizationService.NormalizeLanguageCode(code);
+        return LocalizationService.SupportedLanguages.FirstOrDefault(l => l.Code.Equals(norm, StringComparison.OrdinalIgnoreCase))
+               ?? LocalizationService.SupportedLanguages[0];
     }
 
     private async Task CheckAppUpdatesAsync(bool showUpToDateDialog)
     {
         IsBusy = true;
-        AnnounceAndSetStatus("Provera dostupnosti nove verzije na GitHub-u...");
         try
         {
             var info = await _updateChecker.CheckForUpdatesAsync(_settings.UpdateManifestUrl);
+            _latestUpdateInfo = info;
+            LatestCheckedVersionDisplay = info.LatestVersion;
+            LatestReleaseNotesDisplay = string.IsNullOrWhiteSpace(info.ReleaseNotes) ? info.Message : info.ReleaseNotes;
+            CanApplyUpdate = info.IsUpdateAvailable && info.CanAutoUpdate;
             UpdateStatusText = info.Message;
             AnnounceAndSetStatus(info.Message);
 
             if (info.IsUpdateAvailable)
             {
-                var prompt = info.CanAutoUpdate
-                    ? $"{info.Message}\n\n{info.ReleaseNotes}\n\nDa li želite da program automatski preuzme novu Portable verziju, bezbedno je ažurira (čuvajući sva podešavanja i istoriju) i ponovo se pokrene?"
-                    : $"{info.Message}\n\n{info.ReleaseNotes}\n\nDa li želite da otvorite GitHub Releases stranicu za preuzimanje nove verzije?";
-
                 var answer = MessageBox.Show(
-                    prompt,
-                    "Dostupno ažuriranje – Dare Media Downloader",
+                    $"{info.Message}\n\n{info.ReleaseNotes}\n\n{Loc["BtnInstallUpdate"]}?",
+                    Loc["UpdatesTitle"],
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Information);
 
                 if (answer == MessageBoxResult.Yes)
                 {
-                    if (info.CanAutoUpdate)
-                    {
-                        AnnounceAndSetStatus("Preuzimanje ažuriranja u toku...");
-                        var (ok, msg) = await _updateChecker.DownloadAndStagePortableUpdateAsync(info, _paths.BaseDirectory);
-                        UpdateStatusText = msg;
-                        AnnounceAndSetStatus(msg);
-
-                        if (ok)
-                        {
-                            MessageBox.Show(msg, "Ažuriranje spremno – Dare Media Downloader", MessageBoxButton.OK, MessageBoxImage.Information);
-                            Application.Current?.Shutdown();
-                            return;
-                        }
-                        else
-                        {
-                            var openPage = MessageBox.Show(
-                                $"{msg}\n\nŽelite li da otvorite GitHub stranicu izdanja u pregledaču?",
-                                "Ažuriranje – Dare Media Downloader",
-                                MessageBoxButton.YesNo,
-                                MessageBoxImage.Warning);
-                            if (openPage == MessageBoxResult.Yes)
-                                OpenUrlInBrowser(info.ReleasePageUrl);
-                        }
-                    }
-                    else
-                    {
-                        OpenUrlInBrowser(info.ReleasePageUrl);
-                    }
+                    await ApplyPendingUpdateAsync();
                 }
             }
             else if (showUpToDateDialog)
             {
-                MessageBox.Show(info.Message, "Provera ažuriranja – Dare Media Downloader", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(info.Message, Loc["UpdatesTitle"], MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task ApplyPendingUpdateAsync()
+    {
+        if (_latestUpdateInfo == null || !_latestUpdateInfo.IsUpdateAvailable)
+        {
+            await CheckAppUpdatesAsync(showUpToDateDialog: true);
+            return;
+        }
+
+        if (!_latestUpdateInfo.CanAutoUpdate)
+        {
+            OpenUrlInBrowser(_latestUpdateInfo.ReleasePageUrl);
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var (ok, msg) = await _updateChecker.DownloadAndStageUpdateAsync(_latestUpdateInfo, _paths.BaseDirectory);
+            UpdateStatusText = msg;
+            AnnounceAndSetStatus(msg);
+
+            if (ok)
+            {
+                MessageBox.Show(msg, Loc["UpdatesTitle"], MessageBoxButton.OK, MessageBoxImage.Information);
+                Application.Current?.Shutdown();
+            }
+            else
+            {
+                var openPage = MessageBox.Show($"{msg}\n\n{Loc["StatsOpenRepoBtn"]}?", Loc["UpdatesTitle"], MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (openPage == MessageBoxResult.Yes)
+                    OpenUrlInBrowser(_latestUpdateInfo.ReleasePageUrl);
             }
         }
         finally
@@ -1040,24 +1036,18 @@ public sealed class MainViewModel : ViewModelBase
 
     private async Task UpdateYtDlpAsync()
     {
-        var confirm = MessageBox.Show(
-            "Da li želite da proverite i ažurirate ugrađenu yt-dlp komponentu?",
-            "Ažuriranje yt-dlp – Dare Media Downloader",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
+        var confirm = MessageBox.Show($"{Loc["BtnUpdateYtDlp"]}?", Loc["AppTitle"], MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
         IsBusy = true;
-        AnnounceAndSetStatus("Ažuriranje yt-dlp komponente u toku...");
         try
         {
             var (ok, output) = await _ytDlp.UpdateYtDlpAsync();
             YtDlpVersion = await _ytDlp.GetVersionAsync();
             UpdateStatusText = output;
-            AnnounceAndSetStatus(ok ? $"yt-dlp ažuriran. Trenutna verzija: {YtDlpVersion}" : "Ažuriranje yt-dlp nije uspelo.");
-            MessageBox.Show(string.IsNullOrWhiteSpace(output) ? $"Trenutna verzija: {YtDlpVersion}" : output,
-                "yt-dlp ažuriranje", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            AnnounceAndSetStatus($"yt-dlp: {YtDlpVersion}");
+            MessageBox.Show(string.IsNullOrWhiteSpace(output) ? $"yt-dlp: {YtDlpVersion}" : output,
+                "yt-dlp", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
         finally
         {
@@ -1067,8 +1057,7 @@ public sealed class MainViewModel : ViewModelBase
 
     private void SetAllSelection(ObservableCollection<MediaSearchResult> collection, bool selected, string announcement)
     {
-        foreach (var item in collection)
-            item.IsSelected = selected;
+        foreach (var item in collection) item.IsSelected = selected;
         AnnounceAndSetStatus(announcement);
     }
 
@@ -1085,11 +1074,7 @@ public sealed class MainViewModel : ViewModelBase
     private static void OpenUrlInBrowser(string url)
     {
         if (!IsHttpUrl(url)) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-        catch { }
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
     }
 
     private static void OpenFolderInExplorer(string folderPath)

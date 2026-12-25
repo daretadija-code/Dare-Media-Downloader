@@ -99,6 +99,8 @@ public sealed class DatabaseService
             settings.AutoCheckUpdates = parsedAutoUpd;
         if (dict.TryGetValue(nameof(AppSettings.SaveDownloadHistory), out var saveHist) && bool.TryParse(saveHist, out var parsedSaveHist))
             settings.SaveDownloadHistory = parsedSaveHist;
+        if (dict.TryGetValue(nameof(AppSettings.LicenseAccepted), out var licAcc) && bool.TryParse(licAcc, out var parsedLicAcc))
+            settings.LicenseAccepted = parsedLicAcc;
         if (dict.TryGetValue(nameof(AppSettings.CookiesFilePath), out var cookies))
             settings.CookiesFilePath = cookies;
         if (dict.TryGetValue(nameof(AppSettings.UpdateManifestUrl), out var manifestUrl))
@@ -120,6 +122,7 @@ public sealed class DatabaseService
             [nameof(AppSettings.Language)] = settings.Language ?? "sr",
             [nameof(AppSettings.AutoCheckUpdates)] = settings.AutoCheckUpdates.ToString(),
             [nameof(AppSettings.SaveDownloadHistory)] = settings.SaveDownloadHistory.ToString(),
+            [nameof(AppSettings.LicenseAccepted)] = settings.LicenseAccepted.ToString(),
             [nameof(AppSettings.CookiesFilePath)] = settings.CookiesFilePath ?? string.Empty,
             [nameof(AppSettings.UpdateManifestUrl)] = settings.UpdateManifestUrl ?? string.Empty
         };
@@ -286,6 +289,35 @@ public sealed class DatabaseService
             conn.Open();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = "SELECT Value FROM Settings WHERE Key = '__CachedGitHubStatsJson';";
+            return cmd.ExecuteScalar() as string;
+        }
+    }
+
+    public void SaveCachedChangelogJson(string json)
+    {
+        lock (_dbLock)
+        {
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO Settings (Key, Value)
+                VALUES ('__CachedGitHubChangelogJson', $value)
+                ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;
+                """;
+            cmd.Parameters.AddWithValue("$value", json);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public string? LoadCachedChangelogJson()
+    {
+        lock (_dbLock)
+        {
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT Value FROM Settings WHERE Key = '__CachedGitHubChangelogJson';";
             return cmd.ExecuteScalar() as string;
         }
     }
