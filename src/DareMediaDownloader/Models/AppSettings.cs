@@ -1,0 +1,16 @@
+namespace DareMediaDownloader.Models;
+
+public sealed class AppSettings
+{
+    public string DownloadFolder { get; set; } = string.Empty;
+    public string DefaultAudioFormat { get; set; } = "MP3";
+    public string DefaultAudioQuality { get; set; } = "192";
+    public string DefaultVideoFormat { get; set; } = "mp4";
+    public string DefaultVideoResolution { get; set; } = "1080p";
+    public int MaxConcurrentDownloads { get; set; } = 2;
+    public string Language { get; set; } = "sr";
+    public bool AutoCheckUpdates { get; set; } = true;
+    public bool SaveDownloadHistory { get; set; } = true;
+    public string CookiesFilePath { get; set; } = string.Empty;
+    public string UpdateManifestUrl { get; set; } = string.Empty;
+}

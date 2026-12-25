@@ -1,0 +1,22 @@
+# .NET build artifacts
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.log
+
+# Portable release outputs and bundled large third-party binaries
+# (Distributed via GitHub Releases assets, not committed to git history)
+portable/
+tools/*.exe
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# IDE / OS
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini

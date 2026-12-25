@@ -1,0 +1,641 @@
+using DareMediaDownloader.Models;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace DareMediaDownloader.Services;
+
+public sealed partial class YtDlpService
+{
+    private readonly PortablePathService _paths;
+
+    public YtDlpService(PortablePathService paths)
+    {
+        _paths = paths;
+    }
+
+    public string YtDlpPath => _paths.ResolveYtDlpPath();
+    public string FfmpegDirectory => _paths.ResolveFfmpegDirectory();
+
+    public bool IsYtDlpAvailable() => File.Exists(YtDlpPath);
+    public bool IsFfmpegAvailable() => File.Exists(_paths.ResolveFfmpegPath());
+
+    public async Task<string> GetVersionAsync(CancellationToken ct = default)
+    {
+        if (!IsYtDlpAvailable()) return "Nije pronađen yt-dlp.exe";
+
+        var result = await RunCaptureAsync(["--version"], ct);
+        return result.ExitCode == 0 ? result.StdOut.Trim() : $"Greška ({result.ExitCode})";
+    }
+
+    public async Task<(bool Success, string Output)> UpdateYtDlpAsync(CancellationToken ct = default)
+    {
+        if (!IsYtDlpAvailable())
+            return (false, "Datoteka yt-dlp.exe nije pronađena u folderu tools.");
+
+        var result = await RunCaptureAsync(["-U"], ct);
+        var combined = string.Join(Environment.NewLine, new[] { result.StdOut, result.StdErr }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        return (result.ExitCode == 0, combined);
+    }
+
+    public async Task<List<MediaSearchResult>> SearchAsync(
+        string query,
+        SearchScope scope,
+        int maxResults = 15,
+        string? cookiesFile = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return [];
+
+        if (!IsYtDlpAvailable())
+            throw new FileNotFoundException("yt-dlp.exe nije pronađen u folderu tools.", YtDlpPath);
+
+        query = query.Trim();
+
+        // Direct URL inspection if the user entered a link in the search bar
+        if (Uri.TryCreate(query, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        {
+            var inspected = await InspectUrlAsync(query, cookiesFile, ct);
+            return inspected != null ? [inspected] : [];
+        }
+
+        maxResults = Math.Clamp(maxResults, 5, 50);
+
+        if (scope == SearchScope.YouTubeVideosOnly)
+        {
+            return await ExecuteSearchQueryAsync($"ytsearch{maxResults}:{query}", false, cookiesFile, ct);
+        }
+
+        if (scope == SearchScope.YouTubePlaylistsOnly)
+        {
+            var plUrl = BuildYouTubePlaylistSearchUrl(query);
+            return await ExecutePlaylistSearchAsync(plUrl, maxResults, cookiesFile, ct);
+        }
+
+        if (scope == SearchScope.SoundCloud)
+        {
+            return await ExecuteSearchQueryAsync($"scsearch{maxResults}:{query}", false, cookiesFile, ct);
+        }
+
+        // Default: YouTube Videos AND Playlists in parallel!
+        var videoCount = Math.Max(5, (int)Math.Ceiling(maxResults * 0.7));
+        var playlistCount = Math.Max(3, maxResults - videoCount);
+
+        var videoTask = ExecuteSearchQueryAsync($"ytsearch{videoCount}:{query}", false, cookiesFile, ct);
+        var playlistTask = ExecutePlaylistSearchAsync(BuildYouTubePlaylistSearchUrl(query), playlistCount, cookiesFile, ct);
+
+        await Task.WhenAll(videoTask, playlistTask);
+
+        var merged = new List<MediaSearchResult>();
+        var videos = videoTask.Result;
+        var playlists = playlistTask.Result;
+
+        // Interleave playlists prominently so the user can find full playlists right alongside songs
+        int vi = 0, pi = 0;
+        while (vi < videos.Count || pi < playlists.Count)
+        {
+            for (int k = 0; k < 3 && vi < videos.Count; k++)
+                merged.Add(videos[vi++]);
+            if (pi < playlists.Count)
+                merged.Add(playlists[pi++]);
+        }
+
+        return merged;
+    }
+
+    public static string BuildYouTubePlaylistSearchUrl(string query)
+    {
+        // sp=EgIQAw%3D%3D filters YouTube search specifically to Playlists
+        var encoded = Uri.EscapeDataString(query.Trim());
+        return $"https://www.youtube.com/results?search_query={encoded}&sp=EgIQAw%253D%253D";
+    }
+
+    private async Task<List<MediaSearchResult>> ExecuteSearchQueryAsync(
+        string searchSpec,
+        bool forcePlaylistFlag,
+        string? cookiesFile,
+        CancellationToken ct)
+    {
+        var args = new List<string>
+        {
+            "--flat-playlist",
+            "--dump-json",
+            "--no-warnings",
+            "--ignore-errors",
+            "--encoding", "utf-8"
+        };
+        AddCookiesArg(args, cookiesFile);
+        args.Add(searchSpec);
+
+        var res = await RunCaptureAsync(args, ct);
+        return ParseJsonLines(res.StdOut, forcePlaylistFlag);
+    }
+
+    private async Task<List<MediaSearchResult>> ExecutePlaylistSearchAsync(
+        string playlistSearchUrl,
+        int maxPlaylists,
+        string? cookiesFile,
+        CancellationToken ct)
+    {
+        var args = new List<string>
+        {
+            "--flat-playlist",
+            "--dump-json",
+            "--playlist-end", maxPlaylists.ToString(CultureInfo.InvariantCulture),
+            "--no-warnings",
+            "--ignore-errors",
+            "--encoding", "utf-8"
+        };
+        AddCookiesArg(args, cookiesFile);
+        args.Add(playlistSearchUrl);
+
+        var res = await RunCaptureAsync(args, ct);
+        return ParseJsonLines(res.StdOut, forcePlaylistFlag: true);
+    }
+
+    public async Task<MediaSearchResult?> InspectUrlAsync(string url, string? cookiesFile = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !IsYtDlpAvailable()) return null;
+
+        var args = new List<string>
+        {
+            "--dump-single-json",
+            "--flat-playlist",
+            "--no-warnings",
+            "--encoding", "utf-8"
+        };
+        AddCookiesArg(args, cookiesFile);
+        args.Add(url.Trim());
+
+        var res = await RunCaptureAsync(args, ct);
+        if (string.IsNullOrWhiteSpace(res.StdOut)) return null;
+
+        var items = ParseJsonLines(res.StdOut, forcePlaylistFlag: false);
+        return items.FirstOrDefault();
+    }
+
+    public async Task<List<MediaSearchResult>> LoadPlaylistItemsAsync(
+        string playlistUrl,
+        int maxItems = 100,
+        string? cookiesFile = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(playlistUrl) || !IsYtDlpAvailable())
+            return [];
+
+        var args = new List<string>
+        {
+            "--flat-playlist",
+            "--dump-json",
+            "--yes-playlist",
+            "--playlist-end", Math.Clamp(maxItems, 1, 500).ToString(CultureInfo.InvariantCulture),
+            "--no-warnings",
+            "--ignore-errors",
+            "--encoding", "utf-8"
+        };
+        AddCookiesArg(args, cookiesFile);
+        args.Add(playlistUrl.Trim());
+
+        var res = await RunCaptureAsync(args, ct);
+        return ParseJsonLines(res.StdOut, forcePlaylistFlag: false);
+    }
+
+    public static List<MediaSearchResult> ParseJsonLines(string jsonLines, bool forcePlaylistFlag = false)
+    {
+        var results = new List<MediaSearchResult>();
+        if (string.IsNullOrWhiteSpace(jsonLines)) return results;
+
+        using var reader = new StringReader(jsonLines);
+        string? line;
+        while ((line = reader.ReadLine()) != null)
+        {
+            line = line.Trim();
+            if (!line.StartsWith('{')) continue;
+
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+
+                var title = GetString(root, "title") ?? GetString(root, "fulltitle") ?? "Bez naziva";
+                var id = GetString(root, "id") ?? string.Empty;
+                var url = GetString(root, "webpage_url") ?? GetString(root, "url") ?? string.Empty;
+                var ieKey = GetString(root, "ie_key") ?? GetString(root, "extractor_key") ?? GetString(root, "extractor") ?? "Web";
+                var typeField = GetString(root, "_type") ?? string.Empty;
+
+                var isPlaylist = forcePlaylistFlag
+                    || string.Equals(typeField, "playlist", StringComparison.OrdinalIgnoreCase)
+                    || url.Contains("list=", StringComparison.OrdinalIgnoreCase) && !url.Contains("watch?v=", StringComparison.OrdinalIgnoreCase);
+
+                // Normalize relative YouTube IDs from flat-playlist
+                if (!string.IsNullOrWhiteSpace(url) && !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (isPlaylist)
+                        url = $"https://www.youtube.com/playlist?list={url}";
+                    else
+                        url = $"https://www.youtube.com/watch?v={url}";
+                }
+                else if (string.IsNullOrWhiteSpace(url) && !string.IsNullOrWhiteSpace(id))
+                {
+                    url = isPlaylist
+                        ? $"https://www.youtube.com/playlist?list={id}"
+                        : $"https://www.youtube.com/watch?v={id}";
+                }
+
+                var author = GetString(root, "uploader")
+                    ?? GetString(root, "channel")
+                    ?? GetString(root, "artist")
+                    ?? GetString(root, "creator")
+                    ?? string.Empty;
+
+                double? durationSec = null;
+                if (root.TryGetProperty("duration", out var durProp) && durProp.ValueKind == JsonValueKind.Number)
+                {
+                    durationSec = durProp.GetDouble();
+                }
+
+                var durationStr = GetString(root, "duration_string");
+                if (string.IsNullOrWhiteSpace(durationStr))
+                {
+                    durationStr = FormatDuration(durationSec);
+                }
+
+                int? playlistCount = null;
+                if (root.TryGetProperty("playlist_count", out var pcProp) && pcProp.ValueKind == JsonValueKind.Number)
+                    playlistCount = pcProp.GetInt32();
+                else if (root.TryGetProperty("entries", out var entriesProp) && entriesProp.ValueKind == JsonValueKind.Array)
+                    playlistCount = entriesProp.GetArrayLength();
+
+                var thumb = GetString(root, "thumbnail") ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(thumb) && root.TryGetProperty("thumbnails", out var thumbs) && thumbs.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var t in thumbs.EnumerateArray())
+                    {
+                        var tUrl = GetString(t, "url");
+                        if (!string.IsNullOrWhiteSpace(tUrl))
+                        {
+                            thumb = tUrl;
+                            break;
+                        }
+                    }
+                }
+
+                var fileSizeEst = string.Empty;
+                if (root.TryGetProperty("filesize_approx", out var fsProp) && fsProp.ValueKind == JsonValueKind.Number)
+                    fileSizeEst = FormatBytes(fsProp.GetInt64());
+                else if (root.TryGetProperty("filesize", out var fsExact) && fsExact.ValueKind == JsonValueKind.Number)
+                    fileSizeEst = FormatBytes(fsExact.GetInt64());
+
+                var source = NormalizeSourceName(ieKey, url);
+
+                results.Add(new MediaSearchResult
+                {
+                    Id = id,
+                    Title = title,
+                    Author = author,
+                    DurationSeconds = durationSec,
+                    DurationDisplay = isPlaylist ? "Plejlista" : durationStr,
+                    ContentType = isPlaylist ? "Plejlista" : (source == "SoundCloud" ? "Audio" : "Video / Audio"),
+                    IsPlaylist = isPlaylist,
+                    PlaylistItemCount = playlistCount,
+                    ThumbnailUrl = thumb,
+                    Source = source,
+                    Url = url,
+                    FileSizeEstimate = fileSizeEst
+                });
+            }
+            catch
+            {
+                // Skip malformed JSON lines safely
+            }
+        }
+
+        return results;
+    }
+
+    public static List<string> BuildDownloadArguments(
+        DownloadItem item,
+        string? ffmpegDirectory,
+        string? cookiesFile = null)
+    {
+        var args = new List<string>
+        {
+            "--newline",
+            "--progress",
+            "--continue",
+            "--no-warnings",
+            "--encoding", "utf-8",
+            "--windows-filenames"
+        };
+
+        if (!string.IsNullOrWhiteSpace(ffmpegDirectory) && Directory.Exists(ffmpegDirectory))
+        {
+            args.Add("--ffmpeg-location");
+            args.Add(ffmpegDirectory);
+        }
+
+        AddCookiesArg(args, cookiesFile);
+
+        if (item.IsPlaylist)
+        {
+            args.Add("--yes-playlist");
+            args.Add("--ignore-errors");
+        }
+        else
+        {
+            args.Add("--no-playlist");
+        }
+
+        var outputTemplate = item.IsPlaylist
+            ? Path.Combine(item.TargetDirectory, "%(playlist_title,title)s", "%(playlist_index)02d - %(title)s.%(ext)s")
+            : Path.Combine(item.TargetDirectory, "%(title)s.%(ext)s");
+
+        args.Add("-o");
+        args.Add(outputTemplate);
+
+        if (item.Kind == MediaDownloadKind.Audio)
+        {
+            var fmt = (item.Format ?? "mp3").Trim().ToLowerInvariant();
+            args.Add("-f");
+            args.Add("bestaudio/best");
+            args.Add("-x");
+            args.Add("--audio-format");
+            args.Add(fmt);
+
+            if (fmt == "mp3")
+            {
+                var q = string.IsNullOrWhiteSpace(item.Quality) ? "192K" : item.Quality.Trim();
+                if (!q.EndsWith("K", StringComparison.OrdinalIgnoreCase) && q != "0")
+                    q += "K";
+                args.Add("--audio-quality");
+                args.Add(q);
+            }
+            else
+            {
+                args.Add("--audio-quality");
+                args.Add("0");
+            }
+
+            args.Add("--embed-metadata");
+        }
+        else
+        {
+            var fmt = (item.Format ?? "mp4").Trim().ToLowerInvariant();
+            var res = SupportedFormatOptions.FindVideoResolution(item.Quality);
+
+            string formatSelector = res.MaxHeight.HasValue
+                ? $"bestvideo[height<={res.MaxHeight.Value}]+bestaudio/best[height<={res.MaxHeight.Value}]/best"
+                : "bestvideo+bestaudio/best";
+
+            args.Add("-f");
+            args.Add(formatSelector);
+            args.Add("--merge-output-format");
+            args.Add(fmt);
+        }
+
+        args.Add(item.Url);
+        return args;
+    }
+
+    public async Task<bool> ExecuteDownloadAsync(
+        DownloadItem item,
+        string? cookiesFile,
+        Action<DownloadItem>? onProgress,
+        CancellationToken ct)
+    {
+        if (!IsYtDlpAvailable())
+        {
+            item.ErrorMessage = "yt-dlp.exe nije pronađen u folderu tools.";
+            return false;
+        }
+
+        Directory.CreateDirectory(item.TargetDirectory);
+        var args = BuildDownloadArguments(item, FfmpegDirectory, cookiesFile);
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = YtDlpPath,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        psi.Environment["PYTHONIOENCODING"] = "utf-8";
+        foreach (var a in args) psi.ArgumentList.Add(a);
+
+        using var process = new Process { StartInfo = psi };
+        var stderrLines = new List<string>();
+
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (string.IsNullOrWhiteSpace(e.Data)) return;
+            ParseProgressLine(e.Data, item);
+            onProgress?.Invoke(item);
+        };
+
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (string.IsNullOrWhiteSpace(e.Data)) return;
+            lock (stderrLines) stderrLines.Add(e.Data);
+        };
+
+        process.Start();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        using var reg = ct.Register(() =>
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // Ignore kill race
+            }
+        });
+
+        await process.WaitForExitAsync(CancellationToken.None);
+
+        if (ct.IsCancellationRequested)
+            return false;
+
+        if (process.ExitCode == 0)
+        {
+            item.ProgressPercent = 100;
+            item.Eta = "00:00";
+            if (!string.IsNullOrWhiteSpace(item.OutputPath) && File.Exists(item.OutputPath))
+            {
+                var fi = new FileInfo(item.OutputPath);
+                item.FileSize = FormatBytes(fi.Length);
+            }
+            return true;
+        }
+
+        lock (stderrLines)
+        {
+            item.ErrorMessage = stderrLines.LastOrDefault(l => l.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
+                ?? stderrLines.LastOrDefault()
+                ?? $"yt-dlp je završio sa kodom {process.ExitCode}.";
+        }
+
+        return false;
+    }
+
+    public static void ParseProgressLine(string line, DownloadItem item)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return;
+
+        var destMatch = DestinationRegex().Match(line);
+        if (destMatch.Success)
+        {
+            var path = !string.IsNullOrWhiteSpace(destMatch.Groups[1].Value)
+                ? destMatch.Groups[1].Value
+                : destMatch.Groups[2].Value;
+            if (!string.IsNullOrWhiteSpace(path))
+                item.OutputPath = path.Trim().Trim('"');
+            if (line.StartsWith("[ExtractAudio]", StringComparison.OrdinalIgnoreCase) ||
+                line.StartsWith("[Merger]", StringComparison.OrdinalIgnoreCase))
+            {
+                item.Status = DownloadStatus.Converting;
+            }
+            return;
+        }
+
+        var alreadyMatch = AlreadyDownloadedRegex().Match(line);
+        if (alreadyMatch.Success)
+        {
+            item.OutputPath = alreadyMatch.Groups[1].Value.Trim();
+            item.ProgressPercent = 100;
+            return;
+        }
+
+        var progMatch = ProgressRegex().Match(line);
+        if (progMatch.Success)
+        {
+            if (double.TryParse(progMatch.Groups["pct"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
+                item.ProgressPercent = pct;
+            if (progMatch.Groups["size"].Success)
+                item.FileSize = progMatch.Groups["size"].Value.Trim();
+            if (progMatch.Groups["speed"].Success)
+                item.Speed = progMatch.Groups["speed"].Value.Trim();
+            if (progMatch.Groups["eta"].Success)
+                item.Eta = progMatch.Groups["eta"].Value.Trim();
+            item.Status = DownloadStatus.Downloading;
+            return;
+        }
+
+        if (line.StartsWith("[ExtractAudio]", StringComparison.OrdinalIgnoreCase) ||
+            line.StartsWith("[Merger]", StringComparison.OrdinalIgnoreCase) ||
+            line.StartsWith("[Metadata]", StringComparison.OrdinalIgnoreCase))
+        {
+            item.Status = DownloadStatus.Converting;
+        }
+    }
+
+    private async Task<(int ExitCode, string StdOut, string StdErr)> RunCaptureAsync(List<string> args, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = YtDlpPath,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        psi.Environment["PYTHONIOENCODING"] = "utf-8";
+        foreach (var a in args) psi.ArgumentList.Add(a);
+
+        using var process = new Process { StartInfo = psi };
+        var stdOut = new StringBuilder();
+        var stdErr = new StringBuilder();
+
+        process.OutputDataReceived += (_, e) => { if (e.Data != null) stdOut.AppendLine(e.Data); };
+        process.ErrorDataReceived += (_, e) => { if (e.Data != null) stdErr.AppendLine(e.Data); };
+
+        process.Start();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        using var reg = ct.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+        });
+
+        await process.WaitForExitAsync(CancellationToken.None);
+        return (process.ExitCode, stdOut.ToString(), stdErr.ToString());
+    }
+
+    private static void AddCookiesArg(List<string> args, string? cookiesFile)
+    {
+        if (!string.IsNullOrWhiteSpace(cookiesFile) && File.Exists(cookiesFile))
+        {
+            args.Add("--cookies");
+            args.Add(cookiesFile);
+        }
+    }
+
+    private static string? GetString(JsonElement el, string prop)
+    {
+        if (el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String)
+            return v.GetString();
+        return null;
+    }
+
+    public static string FormatDuration(double? seconds)
+    {
+        if (!seconds.HasValue || seconds.Value <= 0) return "-";
+        var ts = TimeSpan.FromSeconds(seconds.Value);
+        return ts.TotalHours >= 1
+            ? $"{(int)ts.TotalHours}:{ts.Minutes:D2}:{ts.Seconds:D2}"
+            : $"{ts.Minutes}:{ts.Seconds:D2}";
+    }
+
+    public static string FormatBytes(long bytes)
+    {
+        if (bytes <= 0) return "-";
+        string[] units = ["B", "KB", "MB", "GB"];
+        double val = bytes;
+        int idx = 0;
+        while (val >= 1024 && idx < units.Length - 1)
+        {
+            val /= 1024;
+            idx++;
+        }
+        return $"{val:0.##} {units[idx]}";
+    }
+
+    private static string NormalizeSourceName(string ieKey, string url)
+    {
+        var lower = (ieKey + " " + url).ToLowerInvariant();
+        if (lower.Contains("youtube") || lower.Contains("youtu.be")) return "YouTube";
+        if (lower.Contains("dailymotion")) return "Dailymotion";
+        if (lower.Contains("vimeo")) return "Vimeo";
+        if (lower.Contains("facebook") || lower.Contains("fb.watch")) return "Facebook";
+        if (lower.Contains("instagram")) return "Instagram";
+        if (lower.Contains("twitter") || lower.Contains("x.com")) return "X (Twitter)";
+        if (lower.Contains("bbc")) return "BBC";
+        if (lower.Contains("soundcloud")) return "SoundCloud";
+        if (lower.Contains("archive.org")) return "Internet Archive";
+        return string.IsNullOrWhiteSpace(ieKey) ? "Web" : ieKey;
+    }
+
+    [GeneratedRegex(@"\[download\]\s+(?<pct>\d+(?:\.\d+)?)%\s+of\s+~?(?<size>\S+)(?:\s+at\s+(?<speed>\S+))?(?:\s+ETA\s+(?<eta>\S+))?", RegexOptions.Compiled)]
+    private static partial Regex ProgressRegex();
+
+    [GeneratedRegex(@"^(?:\[download\]|\[ExtractAudio\])\s+Destination:\s+(.+)$|^\[Merger\]\s+Merging formats into\s+""?(.+?)""?$", RegexOptions.Compiled)]
+    private static partial Regex DestinationRegex();
+
+    [GeneratedRegex(@"^\[download\]\s+(.+?)\s+has already been downloaded$", RegexOptions.Compiled)]
+    private static partial Regex AlreadyDownloadedRegex();
+}
