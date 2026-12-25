@@ -111,12 +111,29 @@ public sealed class ChangelogService
     [
         new ChangelogEntry
         {
+            Version = "4.2",
+            TagName = "v4.2",
+            Title = "Dare Media Downloader 4.2",
+            PublishedAtUtc = new DateTime(2026, 12, 25, 17, 30, 0, DateTimeKind.Utc),
+            ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.2",
+            IsLatest = true,
+            Body = """
+                Novo u verziji 4.2:
+                • Novi kaskadni kontekstni meni (Aplikacioni taster, Shift+F10 ili desni klik miša) u svim listama sa jasnim prečicama: „Pusti“ (P) odmah pušta sadržaj u ugrađenom plejeru (jačina 50%), a „Preuzmi“ (R) otvara podmeni sa kategorijama „Audio preuzimanje“ (A) i „Video preuzimanje“ (V).
+                • 10 funkcionalnih audio formata razdvojenih na Dostupne/izvorne (MP3, M4A, OPUS, AAC) i Konvertovane putem FFmpeg (FLAC, WAV, OGG, WMA, AIFF, AC3) sa brzim prečicama 1–0.
+                • 10 funkcionalnih video formata razdvojenih na Dostupne/izvorne (MP4, MKV, WEBM, MOV) i Konvertovane putem FFmpeg (AVI, WMV, FLV, MPEG, TS, 3GP) sa brzim prečicama 1–0.
+                • Potpuna automatska FFmpeg post-konverzija i verifikacija svih 10 audio i 10 video formata.
+                • Zadržane sve funkcionalnosti iz verzije 4.1 (ugrađeni plejer sa 50% podrazumevanom jačinom, samooporavak YouTube komponente yt-dlp, Omiljeni sadržaji, 10 jezika i puna NVDA/JAWS pristupačnost).
+                """
+        },
+        new ChangelogEntry
+        {
             Version = "4.1",
             TagName = "v4.1",
             Title = "Dare Media Downloader 4.1",
             PublishedAtUtc = new DateTime(2026, 12, 25, 16, 30, 0, DateTimeKind.Utc),
             ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.1",
-            IsLatest = true,
+            IsLatest = false,
             Body = """
                 Novo u verziji 4.1:
                 • Ugrađeni audio i video plejer (kartica 7. Plejer / Ctrl+P) sa podrazumevanom jačinom zvuka 50%, pamćenjem podešene jačine zvuka u bazi, premotavanjem (-10s/+10s), klizačem napretka, reprodukcijom lokalnih datoteka i direktnim strimovanjem iz pretrage, plejlista, omiljenih i istorije.

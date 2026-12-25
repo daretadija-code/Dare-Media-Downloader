@@ -98,7 +98,7 @@
                            AutomationProperties.LiveSetting="Polite"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0} | v4.1'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0} | v4.2'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
             </StatusBarItem>
         </StatusBar>
 
@@ -238,12 +238,10 @@
                               AutomationProperties.Name="{Binding Loc[TabSearch]}">
                         <ListView.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="{Binding Loc[CtxDownloadAudio]}" Command="{Binding DownloadSearchAudioCommand}"/>
-                                <MenuItem Header="{Binding Loc[CtxDownloadVideo]}" Command="{Binding DownloadSearchVideoCommand}"/>
+                                <MenuItem Header="{Binding Loc[CtxPlayNow]}" Command="{Binding PlaySearchItemCommand}"/>
+                                <MenuItem x:Name="SearchDownloadSubmenu" Header="{Binding Loc[CtxDownloadMenu]}"/>
                                 <Separator/>
-                                <MenuItem Header="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlaySearchItemCommand}"/>
                                 <MenuItem Header="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddSearchToFavoritesCommand}"/>
-                                <Separator/>
                                 <MenuItem Header="{Binding Loc[CtxAddToQueueAudio]}" Command="{Binding QueueSearchAudioCommand}"/>
                                 <MenuItem Header="{Binding Loc[CtxAddToQueueVideo]}" Command="{Binding QueueSearchVideoCommand}"/>
                                 <Separator/>
@@ -403,10 +401,10 @@
                               AutomationProperties.Name="{Binding Loc[TabPlaylists]}">
                         <ListView.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="{Binding Loc[BtnDownloadSelectedItems]}" Command="{Binding DownloadSelectedPlaylistCommand}"/>
-                                <MenuItem Header="{Binding Loc[BtnDownloadEntirePlaylist]}" Command="{Binding DownloadEntirePlaylistCommand}"/>
+                                <MenuItem Header="{Binding Loc[CtxPlayNow]}" Command="{Binding PlayPlaylistItemCommand}"/>
+                                <MenuItem x:Name="PlaylistDownloadSubmenu" Header="{Binding Loc[CtxDownloadMenu]}"/>
                                 <Separator/>
-                                <MenuItem Header="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayPlaylistItemCommand}"/>
+                                <MenuItem Header="{Binding Loc[BtnDownloadEntirePlaylist]}" Command="{Binding DownloadEntirePlaylistCommand}"/>
                                 <MenuItem Header="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddPlaylistToFavoritesCommand}"/>
                                 <Separator/>
                                 <MenuItem Header="{Binding Loc[CtxCopyLink]}" Command="{Binding CopyPlaylistLinkCommand}"/>
@@ -654,10 +652,8 @@
                               AutomationProperties.Name="{Binding Loc[TabFavorites]}">
                         <ListView.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayFavoriteItemCommand}"/>
-                                <Separator/>
-                                <MenuItem Header="{Binding Loc[CtxDownloadAudio]}" Command="{Binding DownloadFavoriteAudioCommand}"/>
-                                <MenuItem Header="{Binding Loc[CtxDownloadVideo]}" Command="{Binding DownloadFavoriteVideoCommand}"/>
+                                <MenuItem Header="{Binding Loc[CtxPlayNow]}" Command="{Binding PlayFavoriteItemCommand}"/>
+                                <MenuItem x:Name="FavoritesDownloadSubmenu" Header="{Binding Loc[CtxDownloadMenu]}"/>
                                 <Separator/>
                                 <MenuItem Header="{Binding Loc[CtxCopyLink]}" Command="{Binding CopyFavoriteLinkCommand}"/>
                                 <MenuItem Header="{Binding Loc[CtxShowInfo]}" Command="{Binding ShowFavoriteInfoCommand}"/>
@@ -721,9 +717,10 @@
                               AutomationProperties.Name="{Binding Loc[TabHistory]}">
                         <ListView.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayHistoryItemCommand}"/>
-                                <MenuItem Header="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddHistoryToFavoritesCommand}"/>
+                                <MenuItem Header="{Binding Loc[CtxPlayNow]}" Command="{Binding PlayHistoryItemCommand}"/>
+                                <MenuItem x:Name="HistoryDownloadSubmenu" Header="{Binding Loc[CtxDownloadMenu]}"/>
                                 <Separator/>
+                                <MenuItem Header="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddHistoryToFavoritesCommand}"/>
                                 <MenuItem Header="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenHistoryFolderCommand}"/>
                                 <MenuItem Header="{Binding Loc[BtnRedownload]}" Command="{Binding RedownloadHistoryCommand}"/>
                                 <Separator/>

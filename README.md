@@ -1,9 +1,9 @@
-# Dare Media Downloader 4.1
+# Dare Media Downloader 4.2
 
 **Autor:** Darko Tadić (`dare.tadija@gmail.com` | https://t.me/Dare988)  
-**Verzija:** 4.1  
+**Verzija:** 4.2  
 **Platforma:** Windows 10 i Windows 11, 64-bit  
-**Izdanja:** Windows Setup EXE (`Dare Media Downloader 4.1 Setup.exe`) i Portable ZIP (`Dare Media Downloader 4.1 Portable.zip`)  
+**Izdanja:** Windows Setup EXE (`Dare Media Downloader 4.2 Setup.exe`) i Portable ZIP (`Dare Media Downloader 4.2 Portable.zip`)  
 **Licenca:** GNU GPL-3.0-only  
 **GitHub repozitorijum:** https://github.com/daretadija-code/Dare-Media-Downloader
 
@@ -11,33 +11,26 @@
 
 ## O programu i autoru
 
-**Dare Media Downloader 4.1** je besplatan, otvorenog koda (`GNU GPL-3.0-only`), višejezičan i potpuno pristupačan program za pretraživanje, preuzimanje i reprodukciju audio i video sadržaja. Posebno je prilagođen korisnicima koji rade pomoću tastature i čitača ekrana (**NVDA**, **JAWS**, **Windows Narrator**), uz potpunu podršku za rad mišem.
+**Dare Media Downloader 4.2** je besplatan, otvorenog koda (`GNU GPL-3.0-only`), višejezičan i potpuno pristupačan program za pretraživanje, reprodukciju i preuzimanje audio i video sadržaja. Posebno je prilagođen korisnicima koji rade pomoću tastature i čitača ekrana (**NVDA**, **JAWS**, **Windows Narrator**), uz potpunu podršku za rad mišem.
 
 Autor programa, **Darko Tadić**, nije profesionalni programer, već ljubitelj računara, telefona i razvoja korisnih, jednostavnih i pristupačnih aplikacija.
 
 ---
 
-## Novosti u verziji 4.1
+## Novosti u verziji 4.2
 
-- **Ugrađeni multimedijalni plejer (kartica `7. Plejer` / `Ctrl+P`):**
-  - Reprodukcija lokalnih audio i video datoteka, kao i direktno strimovanje iz pretrage, plejlista, omiljenih i istorije.
-  - **Podrazumevana jačina zvuka je 50%** (nikada 75% ili 100%), sa automatskim pamćenjem korisničkog podešavanja jačine zvuka u lokalnoj SQLite bazi.
-  - Kontrole: Pusti/Pauziraj (`Ctrl+Space`), Zaustavi, Premotaj `-10s` / `+10s`, klizač napretka, utišavanje (`Ctrl+M`), podešavanje jačine (`Ctrl+Gore` / `Ctrl+Dole`).
-- **Automatsko ažuriranje i samooporavak YouTube komponenti (`yt-dlp`):**
-  - Bezbedna provera najnovije zvanične verzije `yt-dlp.exe` sa SHA-256 proverom integriteta, sigurnosnim testom pokretanja (`--version`), backup-om i automatskim rollback-om.
-  - Automatsko prepoznavanje grešaka zastarele YouTube komponente pri preuzimanju ili reprodukciji — aplikacija sama bezbedno ažurira `yt-dlp.exe` u upisivi folder (radi i kada je program instaliran u `Program Files`) i automatski ponovo pokreće preuzimanje.
-- **Omiljeni sadržaji (kartica `8. Omiljeni` / `Ctrl+8`):**
-  - Čuvanje, pretraga, direktna reprodukcija i preuzimanje omiljenih audio/video zapisa i plejlista u SQLite bazi.
-- **Potpuna podrška za miš i tastaturu + pouzdan kontekstni meni:**
-  - `Shift+F10`, aplikacioni taster i desni klik miša otvaraju kontekstni meni sa opcijama za preuzimanje, reprodukciju, dodavanje u omiljene, kopiranje linka i prikaz informacija.
-  - Dvoklik mišem pokreće reprodukciju u ugrađenom plejeru.
-- **Informacije o sadržaju pre preuzimanja:**
-  - Prikaz naziva videa, izvođača, trajanja, tipa, izvora i procenjene veličine pre početka preuzimanja.
-- **Unapređeno upravljanje istovremenim preuzimanjima:**
-  - Prikaz broja aktivnih, na čekanju i završenih preuzimanja, uz opcije *Pauziraj sve*, *Nastavi sve* i *Pokušaj sve ponovo*.
-- **Dva zvanična Windows 64-bit izdanja:**
-  - **`Dare Media Downloader 4.1 Setup.exe`** — standardna Windows instalacija (Inno Setup 6) sa pristupačnim prozorom licence (`I Agree` / `Alt+A`).
-  - **`Dare Media Downloader 4.1 Portable.zip`** — potpuno portabilno izdanje bez instalacije, sa uključenim `.NET 10` runtime-om, `yt-dlp.exe`, `ffmpeg.exe` i `ffprobe.exe`.
+- **Kaskadni kontekstni meni u svim listama (`Aplikacioni taster` / `Shift+F10` / desni klik miša) sa jasnim prečicama:**
+  - **`Pusti` (`P`)** — odmah pokreće reprodukciju izabranog sadržaja u ugrađenom plejeru (sa podrazumevanom jačinom zvuka **50%**).
+  - **`Preuzmi` (`R`) → `Audio preuzimanje` (`A`) / `Video preuzimanje` (`V`)** — direktan izbor željenog formata jednim potezom bez dodatnih prozora, sa jasnim prečicama `1`–`0` i razdvojenim sekcijama **Dostupni (izvorni)** i **Konvertovani (FFmpeg)**.
+- **10 funkcionalnih audio formata (testirano sa FFmpeg/FFprobe):**
+  - *Dostupni (izvorni):* **MP3**, **M4A**, **OPUS**, **AAC**
+  - *Konvertovani (FFmpeg):* **FLAC**, **WAV**, **OGG (Vorbis)**, **WMA**, **AIFF**, **AC3**
+- **10 funkcionalnih video formata (testirano sa FFmpeg/FFprobe):**
+  - *Dostupni (izvorni):* **MP4**, **MKV**, **WEBM**, **MOV**
+  - *Konvertovani (FFmpeg):* **AVI**, **WMV**, **FLV**, **MPEG (MPG)**, **TS**, **3GP**
+- **Ugrađeni audio i video plejer (`7. Plejer` / `Ctrl+P`)** sa podrazumevanom jačinom zvuka **50%** i automatskim pamćenjem jačine u SQLite bazi.
+- **Automatsko ažuriranje i samooporavak YouTube komponente (`yt-dlp`)** sa SHA-256 proverom, `--version` testom i automatskim backup/rollback mehanizmom.
+- **Omiljeni sadržaji (`8. Omiljeni` / `Ctrl+8`)**, **10 jezika**, **GitHub ažuriranja**, **Šta je novo** i **Statistika**.
 
 ---
 
@@ -45,6 +38,7 @@ Autor programa, **Darko Tadić**, nije profesionalni programer, već ljubitelj r
 
 | Prečica | Radnja |
 |---|---|
+| `Aplikacioni taster` / `Shift+F10` | Kontekstni meni: `P` (Pusti), `R` → `A`/`V` → `1`–`0` (Preuzmi u izabranom formatu), `D` (Omiljeni), `K` (Kopiraj link), `I` (Informacije) |
 | `Ctrl+1` – `Ctrl+9` | Prelazak na glavne kartice (Početna, Pretraživanje, Audio, Video, Plejliste, Preuzimanja, Plejer, Omiljeni, Istorija) |
 | `Ctrl+P` | Kartica ugrađenog Plejera |
 | `Ctrl+,` | Kartica Podešavanja |
@@ -56,8 +50,6 @@ Autor programa, **Darko Tadić**, nije profesionalni programer, već ljubitelj r
 | `Ctrl+Space` | Plejer: Pusti / Pauziraj |
 | `Ctrl+Gore` / `Ctrl+Dole` | Plejer: Pojačaj / Smanji jačinu zvuka (±5%) |
 | `Ctrl+M` | Plejer: Utišaj / Uključi zvuk |
-| `Shift+F10` / Aplikacioni taster | Kontekstualni meni u svim listama |
-| `Razmak (Space)` | Označavanje / poništavanje stavke u listama |
 | `Alt+A` | Prihvatanje licence (`I Agree`) u prozoru licence i instalaciji |
 
 ---

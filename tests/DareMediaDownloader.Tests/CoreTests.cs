@@ -302,28 +302,28 @@ public class CoreTests
     }
 
     [Fact]
-    public void UpdateCheckService_HandlesVersion41AndBothSetupAndPortableUpdaters()
+    public void UpdateCheckService_HandlesVersion42AndBothSetupAndPortableUpdaters()
     {
-        Assert.Equal("4.1", UpdateCheckService.CurrentAppVersion);
-        Assert.True(UpdateCheckService.CompareVersions("4.2", "4.1") > 0);
-        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.1", "4.1.0.0"));
+        Assert.Equal("4.2", UpdateCheckService.CurrentAppVersion);
+        Assert.True(UpdateCheckService.CompareVersions("4.3", "4.2") > 0);
+        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.2", "4.2.0.0"));
 
         var sampleJson = """
             {
-              "tag_name": "v4.2",
-              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.2",
-              "body": "Nova verzija 4.2",
+              "tag_name": "v4.3",
+              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.3",
+              "body": "Nova verzija 4.3",
               "published_at": "2026-12-28T10:00:00Z",
               "assets": [
-                { "name": "Dare Media Downloader 4.2 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
-                { "name": "Dare Media Downloader 4.2 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
+                { "name": "Dare Media Downloader 4.3 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
+                { "name": "Dare Media Downloader 4.3 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
               ]
             }
             """;
 
-        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.1");
+        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.2");
         Assert.True(info.IsUpdateAvailable);
-        Assert.Equal("4.2", info.LatestVersion);
+        Assert.Equal("4.3", info.LatestVersion);
         Assert.Contains("Setup.exe", info.ExeAssetFileName);
         Assert.Contains("Portable.zip", info.PortableZipFileName);
 
@@ -333,14 +333,107 @@ public class CoreTests
     }
 
     [Fact]
-    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion41()
+    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion42()
     {
         var bundled = ChangelogService.GetBundledFallback();
-        Assert.True(bundled.Count >= 3);
-        Assert.Equal("4.1", bundled[0].Version);
+        Assert.True(bundled.Count >= 4);
+        Assert.Equal("4.2", bundled[0].Version);
         Assert.True(bundled[0].IsLatest);
-        Assert.Equal("4.0", bundled[1].Version);
+        Assert.Equal("4.1", bundled[1].Version);
         Assert.False(bundled[1].IsLatest);
+    }
+
+    [Fact]
+    public void SupportedFormatOptions_Has10AudioAnd10VideoFormatsSeparatedByCategoryWithShortcuts()
+    {
+        Assert.Equal(10, SupportedFormatOptions.ContextAudioFormats.Count);
+        Assert.Equal(4, SupportedFormatOptions.NativeAudioFormats.Count);
+        Assert.Equal(6, SupportedFormatOptions.ConvertedAudioFormats.Count);
+        Assert.All(SupportedFormatOptions.ContextAudioFormats, f => Assert.Contains("_", f.EffectiveMenuHeader));
+
+        Assert.Equal(10, SupportedFormatOptions.VideoFormats.Count);
+        Assert.Equal(4, SupportedFormatOptions.NativeVideoFormats.Count);
+        Assert.Equal(6, SupportedFormatOptions.ConvertedVideoFormats.Count);
+        Assert.All(SupportedFormatOptions.VideoFormats, f => Assert.Contains("_", f.EffectiveMenuHeader));
+    }
+
+    [Fact]
+    public async Task FfmpegConversionService_AllTenAudioFormatsConvertAndVerifyWithFfprobeAsync()
+    {
+        var paths = new PortablePathService();
+        var converter = new FfmpegConversionService(paths);
+        Assert.True(File.Exists(converter.FfmpegPath), "Bundled ffmpeg.exe must exist");
+
+        var tempDir = Path.Combine(Path.GetTempPath(), $"dmd_audio10_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var srcWav = Path.Combine(tempDir, "source.wav");
+            await GenerateTestSampleAsync(converter.FfmpegPath,
+                ["-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-ar", "44100", "-ac", "2", srcWav]);
+            Assert.True(File.Exists(srcWav));
+
+            foreach (var preset in SupportedFormatOptions.ContextAudioFormats)
+            {
+                var res = await converter.ConvertMediaAsync(srcWav, MediaDownloadKind.Audio, preset.Format, preset.Quality, deleteSourceOnSuccess: false);
+                Assert.True(res.Success, $"Audio format '{preset.Format}' failed: {res.ErrorMessage}");
+                Assert.True(File.Exists(res.OutputPath), $"Missing output for audio format '{preset.Format}'");
+                Assert.True(new FileInfo(res.OutputPath).Length > 0, $"Empty output for audio format '{preset.Format}'");
+                Assert.True(await converter.VerifyMediaFileWithFfprobeAsync(res.OutputPath), $"ffprobe failed for audio format '{preset.Format}'");
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task FfmpegConversionService_AllTenVideoFormatsConvertAndVerifyWithFfprobeAsync()
+    {
+        var paths = new PortablePathService();
+        var converter = new FfmpegConversionService(paths);
+        Assert.True(File.Exists(converter.FfmpegPath), "Bundled ffmpeg.exe must exist");
+
+        var tempDir = Path.Combine(Path.GetTempPath(), $"dmd_video10_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var srcMp4 = Path.Combine(tempDir, "source.mp4");
+            await GenerateTestSampleAsync(converter.FfmpegPath,
+                ["-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=320x240:rate=25", "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+                 "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-shortest", srcMp4]);
+            Assert.True(File.Exists(srcMp4));
+
+            foreach (var vfmt in SupportedFormatOptions.VideoFormats)
+            {
+                var res = await converter.ConvertMediaAsync(srcMp4, MediaDownloadKind.Video, vfmt.Id, null, deleteSourceOnSuccess: false);
+                Assert.True(res.Success, $"Video format '{vfmt.Id}' failed: {res.ErrorMessage}");
+                Assert.True(File.Exists(res.OutputPath), $"Missing output for video format '{vfmt.Id}'");
+                Assert.True(new FileInfo(res.OutputPath).Length > 0, $"Empty output for video format '{vfmt.Id}'");
+                Assert.True(await converter.VerifyMediaFileWithFfprobeAsync(res.OutputPath), $"ffprobe failed for video format '{vfmt.Id}'");
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
+
+    private static async Task GenerateTestSampleAsync(string ffmpegPath, string[] args)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = ffmpegPath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true
+        };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        using var p = System.Diagnostics.Process.Start(psi)!;
+        var err = await p.StandardError.ReadToEndAsync();
+        await p.WaitForExitAsync();
+        Assert.True(p.ExitCode == 0, $"ffmpeg sample generation failed ({p.ExitCode}): {err}");
     }
 
     [Fact]

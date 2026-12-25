@@ -407,13 +407,14 @@ public sealed partial class YtDlpService
         if (item.Kind == MediaDownloadKind.Audio)
         {
             var fmt = (item.Format ?? "mp3").Trim().ToLowerInvariant();
+            var ytAudioFmt = FfmpegConversionService.MapToYtDlpAudioFormat(fmt);
             args.Add("-f");
             args.Add("bestaudio/best");
             args.Add("-x");
             args.Add("--audio-format");
-            args.Add(fmt);
+            args.Add(ytAudioFmt);
 
-            if (fmt == "mp3")
+            if (ytAudioFmt == "mp3")
             {
                 var q = string.IsNullOrWhiteSpace(item.Quality) ? "192K" : item.Quality.Trim();
                 if (!q.EndsWith("K", StringComparison.OrdinalIgnoreCase) && q != "0")
@@ -427,7 +428,10 @@ public sealed partial class YtDlpService
                 args.Add("0");
             }
 
-            args.Add("--embed-metadata");
+            if (!FfmpegConversionService.RequiresFfmpegPostConversion(MediaDownloadKind.Audio, fmt))
+            {
+                args.Add("--embed-metadata");
+            }
         }
         else
         {
@@ -440,8 +444,12 @@ public sealed partial class YtDlpService
 
             args.Add("-f");
             args.Add(formatSelector);
+
+            var mergeContainer = FfmpegConversionService.RequiresFfmpegPostConversion(MediaDownloadKind.Video, fmt)
+                ? "mkv"
+                : fmt;
             args.Add("--merge-output-format");
-            args.Add(fmt);
+            args.Add(mergeContainer);
         }
 
         args.Add(item.Url);
@@ -516,6 +524,32 @@ public sealed partial class YtDlpService
 
         if (process.ExitCode == 0)
         {
+            // If target format requires FFmpeg post-conversion (e.g. wma, aiff, ac3, ogg, avi, wmv, flv, mpg, ts, 3gp)
+            if (FfmpegConversionService.RequiresFfmpegPostConversion(item.Kind, item.Format) &&
+                !string.IsNullOrWhiteSpace(item.OutputPath) &&
+                File.Exists(item.OutputPath))
+            {
+                item.Status = DownloadStatus.Converting;
+                onProgress?.Invoke(item);
+
+                var converter = new FfmpegConversionService(_paths);
+                var conv = await converter.ConvertMediaAsync(
+                    item.OutputPath,
+                    item.Kind,
+                    item.Format,
+                    item.Quality,
+                    deleteSourceOnSuccess: true,
+                    ct);
+
+                if (!conv.Success)
+                {
+                    item.ErrorMessage = $"FFmpeg konverzija u {item.Format.ToUpperInvariant()} nije uspela: {conv.ErrorMessage}";
+                    return false;
+                }
+
+                item.OutputPath = conv.OutputPath;
+            }
+
             item.ProgressPercent = 100;
             item.Eta = "00:00";
             if (!string.IsNullOrWhiteSpace(item.OutputPath) && File.Exists(item.OutputPath))

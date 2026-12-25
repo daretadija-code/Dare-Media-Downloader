@@ -123,13 +123,15 @@ public sealed class MainViewModel : ViewModelBase
     private string _ffmpegStatus = "...";
     private string _updateStatusText = string.Empty;
     private UpdateInfo? _latestUpdateInfo;
-    private string _latestCheckedVersionDisplay = "4.1";
+    private string _latestCheckedVersionDisplay = "4.2";
     private string _latestReleaseNotesDisplay = string.Empty;
     private bool _canApplyUpdate;
 
     private ChangelogEntry? _selectedChangelogEntry;
     private string _changelogStatusNote = string.Empty;
     private GitHubStatsInfo _statsInfo = new();
+
+    public event Action? LanguageChanged;
 
     // Events for MediaElement host in MainWindow
     public event Action<Uri, string, bool>? PlayerLoadRequested;
@@ -359,6 +361,7 @@ public sealed class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(DownloadsSummaryText));
                 OnPropertyChanged(nameof(SelectedSearchPreviewText));
                 OnPropertyChanged(nameof(SelectedPlaylistPreviewText));
+                LanguageChanged?.Invoke();
                 AnnounceAndSetStatus($"{Loc["SettingsLanguageLabel"].Replace("_", "")} {value.NativeName}");
             }
         }
@@ -400,6 +403,7 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand SearchCommand { get; }
     public ICommand DownloadSearchAudioCommand { get; }
     public ICommand DownloadSearchVideoCommand { get; }
+    public ICommand DownloadSearchWithFormatCommand { get; }
     public ICommand QueueSearchAudioCommand { get; }
     public ICommand QueueSearchVideoCommand { get; }
     public ICommand PlaySearchItemCommand { get; }
@@ -421,6 +425,7 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand ClearPlaylistSelectionCommand { get; }
     public ICommand DownloadSelectedPlaylistCommand { get; }
     public ICommand DownloadEntirePlaylistCommand { get; }
+    public ICommand DownloadPlaylistWithFormatCommand { get; }
     public ICommand PlayPlaylistItemCommand { get; }
     public ICommand AddPlaylistToFavoritesCommand { get; }
     public ICommand CopyPlaylistLinkCommand { get; }
@@ -453,6 +458,7 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand PlayFavoriteItemCommand { get; }
     public ICommand DownloadFavoriteAudioCommand { get; }
     public ICommand DownloadFavoriteVideoCommand { get; }
+    public ICommand DownloadFavoriteWithFormatCommand { get; }
     public ICommand CopyFavoriteLinkCommand { get; }
     public ICommand ShowFavoriteInfoCommand { get; }
     public ICommand RemoveFavoriteCommand { get; }
@@ -464,6 +470,7 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand AddHistoryToFavoritesCommand { get; }
     public ICommand OpenHistoryFolderCommand { get; }
     public ICommand RedownloadHistoryCommand { get; }
+    public ICommand DownloadHistoryWithFormatCommand { get; }
     public ICommand DeleteHistoryItemCommand { get; }
     public ICommand ClearHistoryCommand { get; }
 
@@ -540,6 +547,7 @@ public sealed class MainViewModel : ViewModelBase
         SearchCommand = new AsyncRelayCommand(ExecuteSearchAsync);
         DownloadSearchAudioCommand = new RelayCommand(() => DownloadFromSearch(MediaDownloadKind.Audio, switchTab: true));
         DownloadSearchVideoCommand = new RelayCommand(() => DownloadFromSearch(MediaDownloadKind.Video, switchTab: true));
+        DownloadSearchWithFormatCommand = new RelayCommand(p => DownloadSearchWithSpecificFormat(p as string));
         QueueSearchAudioCommand = new RelayCommand(() => DownloadFromSearch(MediaDownloadKind.Audio, switchTab: false));
         QueueSearchVideoCommand = new RelayCommand(() => DownloadFromSearch(MediaDownloadKind.Video, switchTab: false));
         PlaySearchItemCommand = new AsyncRelayCommand(() => PlayMediaSearchResultAsync(SelectedSearchResult));
@@ -561,6 +569,7 @@ public sealed class MainViewModel : ViewModelBase
         ClearPlaylistSelectionCommand = new RelayCommand(() => SetAllSelection(PlaylistItems, false, Loc["BtnClearSelection"]));
         DownloadSelectedPlaylistCommand = new RelayCommand(DownloadSelectedPlaylistItems);
         DownloadEntirePlaylistCommand = new RelayCommand(DownloadEntirePlaylist);
+        DownloadPlaylistWithFormatCommand = new RelayCommand(p => DownloadPlaylistWithSpecificFormat(p as string));
         PlayPlaylistItemCommand = new AsyncRelayCommand(() => PlayMediaSearchResultAsync(SelectedPlaylistItem));
         AddPlaylistToFavoritesCommand = new RelayCommand(() => AddSearchResultToFavorites(SelectedPlaylistItem));
         CopyPlaylistLinkCommand = new RelayCommand(() => CopyItemLink(SelectedPlaylistItem));
@@ -609,6 +618,7 @@ public sealed class MainViewModel : ViewModelBase
         PlayFavoriteItemCommand = new AsyncRelayCommand(PlaySelectedFavoriteAsync);
         DownloadFavoriteAudioCommand = new RelayCommand(() => DownloadSelectedFavorite(MediaDownloadKind.Audio));
         DownloadFavoriteVideoCommand = new RelayCommand(() => DownloadSelectedFavorite(MediaDownloadKind.Video));
+        DownloadFavoriteWithFormatCommand = new RelayCommand(p => DownloadFavoriteWithSpecificFormat(p as string));
         CopyFavoriteLinkCommand = new RelayCommand(() =>
         {
             if (SelectedFavoriteItem == null || string.IsNullOrWhiteSpace(SelectedFavoriteItem.Url)) return;
@@ -629,6 +639,7 @@ public sealed class MainViewModel : ViewModelBase
         AddHistoryToFavoritesCommand = new RelayCommand(AddSelectedHistoryToFavorites);
         OpenHistoryFolderCommand = new RelayCommand(OpenSelectedHistoryFolder);
         RedownloadHistoryCommand = new RelayCommand(RedownloadSelectedHistory);
+        DownloadHistoryWithFormatCommand = new RelayCommand(p => DownloadHistoryWithSpecificFormat(p as string));
         DeleteHistoryItemCommand = new RelayCommand(DeleteSelectedHistoryItem);
         ClearHistoryCommand = new RelayCommand(ClearAllHistory);
 
@@ -1233,6 +1244,85 @@ public sealed class MainViewModel : ViewModelBase
 
         AnnounceAndSetStatus($"+{chosen.Count}");
         if (switchTab) SelectedTabIndex = TabIdxDownloads;
+    }
+
+    private static (MediaDownloadKind Kind, string Format, string Quality)? ParseFormatSpec(string? spec, string defaultVideoRes)
+    {
+        if (string.IsNullOrWhiteSpace(spec)) return null;
+        var parts = spec.Split(':', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 2) return null;
+
+        var kind = parts[0].Equals("video", StringComparison.OrdinalIgnoreCase)
+            ? MediaDownloadKind.Video
+            : MediaDownloadKind.Audio;
+        var fmt = parts[1].Trim().ToLowerInvariant();
+        var quality = parts.Length >= 3
+            ? parts[2].Trim()
+            : (kind == MediaDownloadKind.Audio ? (fmt == "mp3" ? "192K" : "0") : defaultVideoRes);
+
+        return (kind, fmt, quality);
+    }
+
+    private void DownloadSearchWithSpecificFormat(string? formatSpec)
+    {
+        var parsed = ParseFormatSpec(formatSpec, SearchVideoResolution.Id);
+        if (parsed == null) return;
+
+        var chosen = SearchResults.Where(r => r.IsSelected).ToList();
+        if (chosen.Count == 0 && SelectedSearchResult != null)
+            chosen.Add(SelectedSearchResult);
+        if (chosen.Count == 0) return;
+
+        foreach (var item in chosen)
+        {
+            EnqueueMediaItem(item.Title, item.Url, item.Author, item.Source,
+                parsed.Value.Kind, parsed.Value.Format, parsed.Value.Quality, item.IsPlaylist);
+        }
+
+        AnnounceAndSetStatus($"+{chosen.Count} ({parsed.Value.Format.ToUpperInvariant()})");
+        SelectedTabIndex = TabIdxDownloads;
+    }
+
+    private void DownloadPlaylistWithSpecificFormat(string? formatSpec)
+    {
+        var parsed = ParseFormatSpec(formatSpec, PlaylistVideoResolution.Id);
+        if (parsed == null) return;
+
+        var chosen = PlaylistItems.Where(p => p.IsSelected).ToList();
+        if (chosen.Count == 0 && SelectedPlaylistItem != null)
+            chosen.Add(SelectedPlaylistItem);
+        if (chosen.Count == 0) return;
+
+        foreach (var item in chosen)
+        {
+            EnqueueMediaItem(item.Title, item.Url, item.Author, item.Source,
+                parsed.Value.Kind, parsed.Value.Format, parsed.Value.Quality, item.IsPlaylist);
+        }
+
+        AnnounceAndSetStatus($"+{chosen.Count} ({parsed.Value.Format.ToUpperInvariant()})");
+        SelectedTabIndex = TabIdxDownloads;
+    }
+
+    private void DownloadFavoriteWithSpecificFormat(string? formatSpec)
+    {
+        var parsed = ParseFormatSpec(formatSpec, _settings.DefaultVideoResolution);
+        if (parsed == null || SelectedFavoriteItem == null || !IsHttpUrl(SelectedFavoriteItem.Url)) return;
+
+        EnqueueMediaItem(SelectedFavoriteItem.Title, SelectedFavoriteItem.Url, SelectedFavoriteItem.Author,
+            SelectedFavoriteItem.Source, parsed.Value.Kind, parsed.Value.Format, parsed.Value.Quality, SelectedFavoriteItem.IsPlaylist);
+        AnnounceAndSetStatus($"+1 ({parsed.Value.Format.ToUpperInvariant()}): {SelectedFavoriteItem.Title}");
+        SelectedTabIndex = TabIdxDownloads;
+    }
+
+    private void DownloadHistoryWithSpecificFormat(string? formatSpec)
+    {
+        var parsed = ParseFormatSpec(formatSpec, _settings.DefaultVideoResolution);
+        if (parsed == null || SelectedHistoryItem == null || !IsHttpUrl(SelectedHistoryItem.Url)) return;
+
+        EnqueueMediaItem(SelectedHistoryItem.Title, SelectedHistoryItem.Url, SelectedHistoryItem.Author,
+            SelectedHistoryItem.Source, parsed.Value.Kind, parsed.Value.Format, parsed.Value.Quality, false);
+        AnnounceAndSetStatus($"+1 ({parsed.Value.Format.ToUpperInvariant()}): {SelectedHistoryItem.Title}");
+        SelectedTabIndex = TabIdxDownloads;
     }
 
     private void CopyItemLink(MediaSearchResult? item)

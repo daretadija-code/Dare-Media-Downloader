@@ -2,6 +2,7 @@ using DareMediaDownloader.Models;
 using DareMediaDownloader.Services;
 using DareMediaDownloader.ViewModels;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -87,7 +88,93 @@ public partial class MainWindow : Window
             BuiltInMediaPlayer.Volume = Math.Clamp(vol, 0.0, 1.0);
             BuiltInMediaPlayer.IsMuted = muted;
         };
+
+        _viewModel.LanguageChanged += RebuildAllDownloadSubmenus;
+        RebuildAllDownloadSubmenus();
     }
+
+    private void RebuildAllDownloadSubmenus()
+    {
+        PopulateDownloadSubmenu(SearchDownloadSubmenu, _viewModel.DownloadSearchWithFormatCommand);
+        PopulateDownloadSubmenu(PlaylistDownloadSubmenu, _viewModel.DownloadPlaylistWithFormatCommand);
+        PopulateDownloadSubmenu(FavoritesDownloadSubmenu, _viewModel.DownloadFavoriteWithFormatCommand);
+        PopulateDownloadSubmenu(HistoryDownloadSubmenu, _viewModel.DownloadHistoryWithFormatCommand);
+    }
+
+    private void PopulateDownloadSubmenu(MenuItem parentMenu, ICommand formatCommand)
+    {
+        parentMenu.Items.Clear();
+
+        var audioMenu = new MenuItem { Header = _viewModel.Loc["CtxAudioSubmenu"] };
+        AutomationProperties.SetName(audioMenu, _viewModel.Loc["CtxAudioSubmenu"].Replace("_", ""));
+
+        audioMenu.Items.Add(CreateSectionHeader(_viewModel.Loc["CtxFormatsAvailableHeader"]));
+        foreach (var fmt in SupportedFormatOptions.NativeAudioFormats)
+        {
+            var mi = new MenuItem
+            {
+                Header = fmt.EffectiveMenuHeader,
+                Command = formatCommand,
+                CommandParameter = $"audio:{fmt.Format}:{fmt.Quality}"
+            };
+            AutomationProperties.SetName(mi, $"{fmt.DisplayName} — {_viewModel.Loc["CtxFormatsAvailableHeader"]}");
+            audioMenu.Items.Add(mi);
+        }
+
+        audioMenu.Items.Add(new Separator());
+        audioMenu.Items.Add(CreateSectionHeader(_viewModel.Loc["CtxFormatsConvertedHeader"]));
+        foreach (var fmt in SupportedFormatOptions.ConvertedAudioFormats)
+        {
+            var mi = new MenuItem
+            {
+                Header = fmt.EffectiveMenuHeader,
+                Command = formatCommand,
+                CommandParameter = $"audio:{fmt.Format}:{fmt.Quality}"
+            };
+            AutomationProperties.SetName(mi, $"{fmt.DisplayName} — {_viewModel.Loc["CtxFormatsConvertedHeader"]}");
+            audioMenu.Items.Add(mi);
+        }
+
+        var videoMenu = new MenuItem { Header = _viewModel.Loc["CtxVideoSubmenu"] };
+        AutomationProperties.SetName(videoMenu, _viewModel.Loc["CtxVideoSubmenu"].Replace("_", ""));
+
+        videoMenu.Items.Add(CreateSectionHeader(_viewModel.Loc["CtxFormatsAvailableHeader"]));
+        foreach (var fmt in SupportedFormatOptions.NativeVideoFormats)
+        {
+            var mi = new MenuItem
+            {
+                Header = fmt.EffectiveMenuHeader,
+                Command = formatCommand,
+                CommandParameter = $"video:{fmt.Id}"
+            };
+            AutomationProperties.SetName(mi, $"{fmt.DisplayName} — {_viewModel.Loc["CtxFormatsAvailableHeader"]}");
+            videoMenu.Items.Add(mi);
+        }
+
+        videoMenu.Items.Add(new Separator());
+        videoMenu.Items.Add(CreateSectionHeader(_viewModel.Loc["CtxFormatsConvertedHeader"]));
+        foreach (var fmt in SupportedFormatOptions.ConvertedVideoFormats)
+        {
+            var mi = new MenuItem
+            {
+                Header = fmt.EffectiveMenuHeader,
+                Command = formatCommand,
+                CommandParameter = $"video:{fmt.Id}"
+            };
+            AutomationProperties.SetName(mi, $"{fmt.DisplayName} — {_viewModel.Loc["CtxFormatsConvertedHeader"]}");
+            videoMenu.Items.Add(mi);
+        }
+
+        parentMenu.Items.Add(audioMenu);
+        parentMenu.Items.Add(videoMenu);
+    }
+
+    private static MenuItem CreateSectionHeader(string title) => new()
+    {
+        Header = $"── {title} ──",
+        IsEnabled = false,
+        FontWeight = FontWeights.Bold
+    };
 
     private void OnPlayerLoadRequested(Uri uri, string title, bool autoPlay)
     {
