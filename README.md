@@ -1,11 +1,20 @@
-# Dare Media Downloader 4.2
+# Dare Media Downloader 4.3
 
 **Autor:** Darko Tadić (`dare.tadija@gmail.com` | https://t.me/Dare988)  
-**Verzija:** 4.2  
+**Verzija:** 4.3  
 **Platforma:** Windows 10 i Windows 11, 64-bit  
-**Izdanja:** Windows Setup EXE (`Dare Media Downloader 4.2 Setup.exe`) i Portable ZIP (`Dare Media Downloader 4.2 Portable.zip`)  
+**Izdanja:** Windows Setup EXE (`Dare Media Downloader 4.3 Setup.exe`) i Portable ZIP (`Dare Media Downloader 4.3 Portable.zip`)  
+**Android verzija (4.3):** https://github.com/daretadija-code/Dare-Media-Downloader-Android  
 **Licenca:** GNU GPL-3.0-only  
 **GitHub repozitorijum:** https://github.com/daretadija-code/Dare-Media-Downloader
+
+---
+
+## Novosti u verziji 4.3
+
+- **20 potpuno prevedenih jezika** (usklađeno na Windows-u i Android-u): **English (podrazumevani)**, Srpski (latinica), Српски (ћирилица), Hrvatski, Bosanski, Deutsch, Français, Español, Italiano, Русский, Português, Polski, Türkçe, Nederlands, Українська, Čeština, Română, Български, Ελληνικά, Magyar.
+- **Engleski (`en`) je podrazumevani jezik** prilikom prvog pokretanja na obe platforme.
+- **Jedinstvena verzija 4.3** za Windows (Setup EXE + Portable ZIP) i Android (potpisani APK).
 
 ---
 

@@ -137,7 +137,7 @@ public sealed class DatabaseService
             [nameof(AppSettings.DefaultVideoFormat)] = settings.DefaultVideoFormat ?? "mp4",
             [nameof(AppSettings.DefaultVideoResolution)] = settings.DefaultVideoResolution ?? "1080p",
             [nameof(AppSettings.MaxConcurrentDownloads)] = Math.Clamp(settings.MaxConcurrentDownloads, 1, 5).ToString(),
-            [nameof(AppSettings.Language)] = settings.Language ?? "sr-Latn",
+            [nameof(AppSettings.Language)] = settings.Language ?? "en",
             [nameof(AppSettings.AutoCheckUpdates)] = settings.AutoCheckUpdates.ToString(),
             [nameof(AppSettings.AutoUpdateYouTubeComponents)] = settings.AutoUpdateYouTubeComponents.ToString(),
             [nameof(AppSettings.SaveDownloadHistory)] = settings.SaveDownloadHistory.ToString(),

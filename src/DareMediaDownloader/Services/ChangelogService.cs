@@ -111,12 +111,28 @@ public sealed class ChangelogService
     [
         new ChangelogEntry
         {
+            Version = "4.3",
+            TagName = "v4.3",
+            Title = "Dare Media Downloader 4.3",
+            PublishedAtUtc = new DateTime(2026, 12, 25, 19, 30, 0, DateTimeKind.Utc),
+            ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.3",
+            IsLatest = true,
+            Body = """
+                What's New in 4.3 (Windows & Android unified release):
+                • Expanded multilingual support to 20 complete languages: English (default), Srpski (latinica), Српски (ћирилица), Hrvatski, Bosanski, Deutsch, Français, Español, Italiano, Русский, Português, Polski, Türkçe, Nederlands, Українська, Čeština, Română, Български, Ελληνικά, Magyar.
+                • English is now the automatic default language on first launch on both Windows and Android.
+                • Full translation coverage across all tabs, menus, submenus, settings, player, downloads, format pickers, updates, and dialogs (246 keys verified across all 20 languages).
+                • Unified version 4.3 across Windows (Setup EXE + Portable ZIP) and Android (signed APK).
+                """
+        },
+        new ChangelogEntry
+        {
             Version = "4.2",
             TagName = "v4.2",
             Title = "Dare Media Downloader 4.2",
             PublishedAtUtc = new DateTime(2026, 12, 25, 17, 30, 0, DateTimeKind.Utc),
             ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.2",
-            IsLatest = true,
+            IsLatest = false,
             Body = """
                 Novo u verziji 4.2:
                 • Novi kaskadni kontekstni meni (Aplikacioni taster, Shift+F10 ili desni klik miša) u svim listama sa jasnim prečicama: „Pusti“ (P) odmah pušta sadržaj u ugrađenom plejeru (jačina 50%), a „Preuzmi“ (R) otvara podmeni sa kategorijama „Audio preuzimanje“ (A) i „Video preuzimanje“ (V).

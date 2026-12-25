@@ -10,7 +10,7 @@ public sealed class AppSettings
     public string DefaultVideoFormat { get; set; } = "mp4";
     public string DefaultVideoResolution { get; set; } = "1080p";
     public int MaxConcurrentDownloads { get; set; } = 2;
-    public string Language { get; set; } = "sr-Latn";
+    public string Language { get; set; } = "en";
     public bool AutoCheckUpdates { get; set; } = true;
     public bool AutoUpdateYouTubeComponents { get; set; } = true;
     public bool SaveDownloadHistory { get; set; } = true;

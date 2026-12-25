@@ -12,35 +12,46 @@ public sealed record LanguageOption(string Code, string NativeName)
 
 public sealed class LocalizationService : INotifyPropertyChanged
 {
+    public const string DefaultLanguageCode = "en";
+
     public static readonly IReadOnlyList<LanguageOption> SupportedLanguages =
     [
+        new("en", "English"),
         new("sr-Latn", "Srpski (latinica)"),
         new("sr-Cyrl", "Српски (ћирилица)"),
-        new("en", "English"),
         new("hr", "Hrvatski"),
         new("bs", "Bosanski"),
         new("de", "Deutsch"),
         new("fr", "Français"),
         new("es", "Español"),
         new("it", "Italiano"),
-        new("ru", "Русский")
+        new("ru", "Русский"),
+        new("pt", "Português"),
+        new("pl", "Polski"),
+        new("tr", "Türkçe"),
+        new("nl", "Nederlands"),
+        new("uk", "Українська"),
+        new("cs", "Čeština"),
+        new("ro", "Română"),
+        new("bg", "Български"),
+        new("el", "Ελληνικά"),
+        new("hu", "Magyar")
     ];
 
     private readonly Dictionary<string, Dictionary<string, string>> _cache = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _englishFallback = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _current = new(StringComparer.OrdinalIgnoreCase);
-    private string _currentLanguage = "sr-Latn";
+    private string _currentLanguage = DefaultLanguageCode;
 
     public LocalizationService()
     {
-        _englishFallback = LoadLanguageDictionary("en");
-        _current = LoadLanguageDictionary("sr-Latn");
-        if (_current.Count == 0) _current = _englishFallback;
+        _englishFallback = LoadLanguageDictionary(DefaultLanguageCode);
+        _current = _englishFallback;
     }
 
     public static string NormalizeLanguageCode(string? code)
     {
-        if (string.IsNullOrWhiteSpace(code)) return "sr-Latn";
+        if (string.IsNullOrWhiteSpace(code)) return DefaultLanguageCode;
         var c = code.Trim();
         if (c.Equals("sr", StringComparison.OrdinalIgnoreCase) || c.Equals("sr-latn", StringComparison.OrdinalIgnoreCase))
             return "sr-Latn";
@@ -48,7 +59,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
             return "sr-Cyrl";
 
         var match = SupportedLanguages.FirstOrDefault(l => l.Code.Equals(c, StringComparison.OrdinalIgnoreCase));
-        return match?.Code ?? "en";
+        return match?.Code ?? DefaultLanguageCode;
     }
 
     public string CurrentLanguage

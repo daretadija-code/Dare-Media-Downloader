@@ -10,11 +10,16 @@ namespace DareMediaDownloader.Tests;
 public class CoreTests
 {
     [Fact]
-    public void LocalizationService_AllTenLanguagesHave100PercentKeyParityAndNoMissingTranslations()
+    public void LocalizationService_AllTwentyLanguagesHave100PercentKeyParityAndEnglishIsDefault()
     {
         var loc = new LocalizationService();
+        Assert.Equal("en", loc.CurrentLanguage);
+        Assert.Equal("en", new AppSettings().Language);
+        Assert.Equal(20, LocalizationService.SupportedLanguages.Count);
+        Assert.Equal("en", LocalizationService.SupportedLanguages[0].Code);
+
         var baseDict = loc.GetDictionaryForTesting("en");
-        Assert.True(baseDict.Count >= 190, $"Expected >=190 keys in en.json, found {baseDict.Count}");
+        Assert.True(baseDict.Count >= 240, $"Expected >=240 keys in en.json, found {baseDict.Count}");
 
         foreach (var lang in LocalizationService.SupportedLanguages)
         {
@@ -27,7 +32,7 @@ public class CoreTests
             }
         }
 
-        // Verify live switching and alias normalization
+        // Verify live switching and alias normalization across existing and new languages
         loc.CurrentLanguage = "sr";
         Assert.Equal("sr-Latn", loc.CurrentLanguage);
         Assert.Equal("1. Početna", loc["TabHome"]);
@@ -36,7 +41,21 @@ public class CoreTests
 
         loc.CurrentLanguage = "de";
         Assert.Equal("1. Startseite", loc["TabHome"]);
-        Assert.Equal("Updates", loc["TabUpdates"]);
+
+        loc.CurrentLanguage = "pt";
+        Assert.Equal("1. Início", loc["TabHome"]);
+
+        loc.CurrentLanguage = "pl";
+        Assert.Equal("1. Start", loc["TabHome"]);
+
+        loc.CurrentLanguage = "tr";
+        Assert.Equal("1. Ana Sayfa", loc["TabHome"]);
+
+        loc.CurrentLanguage = "hu";
+        Assert.Equal("1. Kezdőlap", loc["TabHome"]);
+
+        loc.CurrentLanguage = "el";
+        Assert.Equal("1. Αρχική", loc["TabHome"]);
 
         loc.CurrentLanguage = "ru";
         Assert.Equal("1. Главная", loc["TabHome"]);
@@ -302,28 +321,28 @@ public class CoreTests
     }
 
     [Fact]
-    public void UpdateCheckService_HandlesVersion42AndBothSetupAndPortableUpdaters()
+    public void UpdateCheckService_HandlesVersion43AndBothSetupAndPortableUpdaters()
     {
-        Assert.Equal("4.2", UpdateCheckService.CurrentAppVersion);
-        Assert.True(UpdateCheckService.CompareVersions("4.3", "4.2") > 0);
-        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.2", "4.2.0.0"));
+        Assert.Equal("4.3", UpdateCheckService.CurrentAppVersion);
+        Assert.True(UpdateCheckService.CompareVersions("4.4", "4.3") > 0);
+        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.3", "4.3.0.0"));
 
         var sampleJson = """
             {
-              "tag_name": "v4.3",
-              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.3",
-              "body": "Nova verzija 4.3",
+              "tag_name": "v4.4",
+              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.4",
+              "body": "New version 4.4",
               "published_at": "2026-12-28T10:00:00Z",
               "assets": [
-                { "name": "Dare Media Downloader 4.3 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
-                { "name": "Dare Media Downloader 4.3 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
+                { "name": "Dare Media Downloader 4.4 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
+                { "name": "Dare Media Downloader 4.4 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
               ]
             }
             """;
 
-        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.2");
+        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.3");
         Assert.True(info.IsUpdateAvailable);
-        Assert.Equal("4.3", info.LatestVersion);
+        Assert.Equal("4.4", info.LatestVersion);
         Assert.Contains("Setup.exe", info.ExeAssetFileName);
         Assert.Contains("Portable.zip", info.PortableZipFileName);
 
@@ -333,13 +352,13 @@ public class CoreTests
     }
 
     [Fact]
-    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion42()
+    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion43()
     {
         var bundled = ChangelogService.GetBundledFallback();
-        Assert.True(bundled.Count >= 4);
-        Assert.Equal("4.2", bundled[0].Version);
+        Assert.True(bundled.Count >= 5);
+        Assert.Equal("4.3", bundled[0].Version);
         Assert.True(bundled[0].IsLatest);
-        Assert.Equal("4.1", bundled[1].Version);
+        Assert.Equal("4.2", bundled[1].Version);
         Assert.False(bundled[1].IsLatest);
     }
 
