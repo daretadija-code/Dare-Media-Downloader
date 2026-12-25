@@ -3,7 +3,10 @@ using DareMediaDownloader.Services;
 using DareMediaDownloader.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace DareMediaDownloader;
 
@@ -11,6 +14,8 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
     private readonly AccessibilityAnnouncer _announcer;
+    private readonly DispatcherTimer _playerTimer;
+    private bool _isDraggingSeekSlider;
 
     public MainWindow()
     {
@@ -24,6 +29,124 @@ public partial class MainWindow : Window
 
         _viewModel = new MainViewModel(paths, database, ytDlp, _announcer);
         DataContext = _viewModel;
+
+        _playerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _playerTimer.Tick += (_, _) =>
+        {
+            if (!_isDraggingSeekSlider && BuiltInMediaPlayer.NaturalDuration.HasTimeSpan)
+            {
+                _viewModel.OnPlayerPositionTick(
+                    BuiltInMediaPlayer.Position.TotalSeconds,
+                    BuiltInMediaPlayer.NaturalDuration.TimeSpan.TotalSeconds);
+            }
+        };
+
+        // Wire built-in MediaElement player
+        BuiltInMediaPlayer.Volume = _viewModel.PlayerVolume / 100.0;
+        BuiltInMediaPlayer.IsMuted = _viewModel.PlayerIsMuted;
+
+        _viewModel.PlayerLoadRequested += OnPlayerLoadRequested;
+        _viewModel.PlayerPlayRequested += () =>
+        {
+            BuiltInMediaPlayer.Play();
+            _playerTimer.Start();
+        };
+        _viewModel.PlayerPauseRequested += () =>
+        {
+            BuiltInMediaPlayer.Pause();
+            _playerTimer.Stop();
+        };
+        _viewModel.PlayerStopRequested += () =>
+        {
+            BuiltInMediaPlayer.Stop();
+            _playerTimer.Stop();
+        };
+        _viewModel.PlayerSeekDeltaRequested += delta =>
+        {
+            if (BuiltInMediaPlayer.NaturalDuration.HasTimeSpan)
+            {
+                var target = BuiltInMediaPlayer.Position + TimeSpan.FromSeconds(delta);
+                if (target < TimeSpan.Zero) target = TimeSpan.Zero;
+                var max = BuiltInMediaPlayer.NaturalDuration.TimeSpan;
+                if (target > max) target = max;
+                BuiltInMediaPlayer.Position = target;
+                _viewModel.OnPlayerPositionTick(target.TotalSeconds, max.TotalSeconds);
+            }
+        };
+        _viewModel.PlayerSeekAbsoluteRequested += sec =>
+        {
+            if (BuiltInMediaPlayer.NaturalDuration.HasTimeSpan)
+            {
+                var max = BuiltInMediaPlayer.NaturalDuration.TimeSpan.TotalSeconds;
+                var clamped = Math.Clamp(sec, 0, max);
+                BuiltInMediaPlayer.Position = TimeSpan.FromSeconds(clamped);
+            }
+        };
+        _viewModel.PlayerVolumeApplyRequested += (vol, muted) =>
+        {
+            BuiltInMediaPlayer.Volume = Math.Clamp(vol, 0.0, 1.0);
+            BuiltInMediaPlayer.IsMuted = muted;
+        };
+    }
+
+    private void OnPlayerLoadRequested(Uri uri, string title, bool autoPlay)
+    {
+        try
+        {
+            BuiltInMediaPlayer.Stop();
+            BuiltInMediaPlayer.Source = uri;
+            BuiltInMediaPlayer.Volume = _viewModel.PlayerVolume / 100.0;
+            BuiltInMediaPlayer.IsMuted = _viewModel.PlayerIsMuted;
+            if (autoPlay)
+            {
+                BuiltInMediaPlayer.Play();
+                _playerTimer.Start();
+            }
+        }
+        catch (Exception ex)
+        {
+            _viewModel.OnPlayerMediaFailed(ex.Message);
+        }
+    }
+
+    private void BuiltInMediaPlayer_MediaOpened(object sender, RoutedEventArgs e)
+    {
+        var dur = BuiltInMediaPlayer.NaturalDuration.HasTimeSpan
+            ? BuiltInMediaPlayer.NaturalDuration.TimeSpan.TotalSeconds
+            : 0;
+        BuiltInMediaPlayer.Volume = _viewModel.PlayerVolume / 100.0;
+        BuiltInMediaPlayer.IsMuted = _viewModel.PlayerIsMuted;
+        _viewModel.OnPlayerMediaOpened(dur);
+        _playerTimer.Start();
+    }
+
+    private void BuiltInMediaPlayer_MediaEnded(object sender, RoutedEventArgs e)
+    {
+        _playerTimer.Stop();
+        BuiltInMediaPlayer.Stop();
+        _viewModel.OnPlayerMediaEnded();
+    }
+
+    private void BuiltInMediaPlayer_MediaFailed(object? sender, ExceptionRoutedEventArgs e)
+    {
+        _playerTimer.Stop();
+        _viewModel.OnPlayerMediaFailed(e.ErrorException?.Message ?? "Format nije podržan za direktnu reprodukciju.");
+    }
+
+    private void PlayerSeekSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e) => _isDraggingSeekSlider = true;
+
+    private void PlayerSeekSlider_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _isDraggingSeekSlider = false;
+        _viewModel.SeekPlayerAbsolute(PlayerSeekSlider.Value);
+    }
+
+    private void PlayerSeekSlider_KeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Left or Key.Right or Key.PageUp or Key.PageDown or Key.Home or Key.End)
+        {
+            _viewModel.SeekPlayerAbsolute(PlayerSeekSlider.Value);
+        }
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -38,18 +161,25 @@ public partial class MainWindow : Window
         QuickInputBox.Focus();
     }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        _playerTimer.Stop();
+        try { BuiltInMediaPlayer.Stop(); } catch { }
+        base.OnClosed(e);
+    }
+
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.F1)
         {
-            _viewModel.SelectedTabIndex = 11; // Help & About
+            _viewModel.SelectedTabIndex = MainViewModel.TabIdxHelp;
             e.Handled = true;
             return;
         }
 
         if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.N)
         {
-            _viewModel.SelectedTabIndex = 9; // What's New / Changelog
+            _viewModel.SelectedTabIndex = MainViewModel.TabIdxChangelog;
             e.Handled = true;
             return;
         }
@@ -58,18 +188,46 @@ public partial class MainWindow : Window
         {
             switch (e.Key)
             {
-                case Key.D1: case Key.NumPad1: _viewModel.SelectedTabIndex = 0; e.Handled = true; break;
-                case Key.D2: case Key.NumPad2: _viewModel.SelectedTabIndex = 1; e.Handled = true; break;
-                case Key.D3: case Key.NumPad3: _viewModel.SelectedTabIndex = 2; e.Handled = true; break;
-                case Key.D4: case Key.NumPad4: _viewModel.SelectedTabIndex = 3; e.Handled = true; break;
-                case Key.D5: case Key.NumPad5: _viewModel.SelectedTabIndex = 4; e.Handled = true; break;
-                case Key.D6: case Key.NumPad6: _viewModel.SelectedTabIndex = 5; e.Handled = true; break;
-                case Key.D7: case Key.NumPad7: _viewModel.SelectedTabIndex = 6; e.Handled = true; break;
-                case Key.D8: case Key.NumPad8: _viewModel.SelectedTabIndex = 7; e.Handled = true; break;
-                case Key.D9: case Key.NumPad9: _viewModel.SelectedTabIndex = 8; e.Handled = true; break;
-                case Key.D0: case Key.NumPad0: _viewModel.SelectedTabIndex = 10; e.Handled = true; break;
+                case Key.D1: case Key.NumPad1: _viewModel.SelectedTabIndex = MainViewModel.TabIdxHome; e.Handled = true; break;
+                case Key.D2: case Key.NumPad2: _viewModel.SelectedTabIndex = MainViewModel.TabIdxSearch; e.Handled = true; break;
+                case Key.D3: case Key.NumPad3: _viewModel.SelectedTabIndex = MainViewModel.TabIdxAudio; e.Handled = true; break;
+                case Key.D4: case Key.NumPad4: _viewModel.SelectedTabIndex = MainViewModel.TabIdxVideo; e.Handled = true; break;
+                case Key.D5: case Key.NumPad5: _viewModel.SelectedTabIndex = MainViewModel.TabIdxPlaylists; e.Handled = true; break;
+                case Key.D6: case Key.NumPad6: _viewModel.SelectedTabIndex = MainViewModel.TabIdxDownloads; e.Handled = true; break;
+                case Key.D7: case Key.NumPad7: _viewModel.SelectedTabIndex = MainViewModel.TabIdxPlayer; e.Handled = true; break;
+                case Key.D8: case Key.NumPad8: _viewModel.SelectedTabIndex = MainViewModel.TabIdxFavorites; e.Handled = true; break;
+                case Key.D9: case Key.NumPad9: _viewModel.SelectedTabIndex = MainViewModel.TabIdxHistory; e.Handled = true; break;
+                case Key.D0: case Key.NumPad0: _viewModel.SelectedTabIndex = MainViewModel.TabIdxStats; e.Handled = true; break;
+                case Key.P:
+                    _viewModel.SelectedTabIndex = MainViewModel.TabIdxPlayer;
+                    e.Handled = true;
+                    break;
+                case Key.OemComma:
+                    _viewModel.SelectedTabIndex = MainViewModel.TabIdxSettings;
+                    e.Handled = true;
+                    break;
+                case Key.U:
+                    _viewModel.SelectedTabIndex = MainViewModel.TabIdxUpdates;
+                    e.Handled = true;
+                    break;
                 case Key.F:
                     FocusSearch();
+                    e.Handled = true;
+                    break;
+                case Key.Up:
+                    _viewModel.PlayerVolumeUpCommand.Execute(null);
+                    e.Handled = true;
+                    break;
+                case Key.Down:
+                    _viewModel.PlayerVolumeDownCommand.Execute(null);
+                    e.Handled = true;
+                    break;
+                case Key.M:
+                    _viewModel.PlayerToggleMuteCommand.Execute(null);
+                    e.Handled = true;
+                    break;
+                case Key.Space:
+                    _viewModel.PlayerPlayPauseCommand.Execute(null);
                     e.Handled = true;
                     break;
             }
@@ -78,7 +236,7 @@ public partial class MainWindow : Window
 
     private void FocusSearch()
     {
-        _viewModel.SelectedTabIndex = 1;
+        _viewModel.SelectedTabIndex = MainViewModel.TabIdxSearch;
         Dispatcher.BeginInvoke(() =>
         {
             SearchQueryBox.Focus();
@@ -87,6 +245,9 @@ public partial class MainWindow : Window
     }
 
     private void FocusSearchButton_Click(object sender, RoutedEventArgs e) => FocusSearch();
+
+    private void OpenPlayerButton_Click(object sender, RoutedEventArgs e)
+        => _viewModel.SelectedTabIndex = MainViewModel.TabIdxPlayer;
 
     private void MenuGoTab_Click(object sender, RoutedEventArgs e)
     {
@@ -133,5 +294,78 @@ public partial class MainWindow : Window
             _announcer.Announce(item.IsSelected ? $"+ {item.Title}" : $"- {item.Title}");
             e.Handled = true;
         }
+    }
+
+    /// <summary>
+    /// Ensures Shift+F10 and Applications key reliably open the ListView's ContextMenu
+    /// anchored to the currently selected item for NVDA / keyboard accessibility.
+    /// </summary>
+    private void AccessibleListView_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        bool isContextKey = e.Key == Key.Apps ||
+                            (e.Key == Key.F10 && (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift) ||
+                            (e.Key == Key.System && e.SystemKey == Key.F10 && (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift);
+
+        if (!isContextKey || sender is not ListView lv || lv.ContextMenu == null)
+            return;
+
+        if (lv.SelectedItem == null && lv.Items.Count > 0)
+            lv.SelectedIndex = 0;
+
+        if (lv.SelectedItem == null)
+            return;
+
+        var container = lv.ItemContainerGenerator.ContainerFromItem(lv.SelectedItem) as UIElement;
+        lv.ContextMenu.PlacementTarget = container ?? lv;
+        lv.ContextMenu.Placement = PlacementMode.Bottom;
+        lv.ContextMenu.IsOpen = true;
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Ensures right-clicking any row in a ListView selects that row before opening the ContextMenu.
+    /// </summary>
+    private void AccessibleListView_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not ListView lv) return;
+        var dep = e.OriginalSource as DependencyObject;
+        while (dep != null && dep is not ListViewItem)
+            dep = VisualTreeHelper.GetParent(dep);
+
+        if (dep is ListViewItem item)
+        {
+            item.IsSelected = true;
+            item.Focus();
+        }
+    }
+
+    private void SearchResultsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_viewModel.SelectedSearchResult != null && _viewModel.PlaySearchItemCommand.CanExecute(null))
+            _viewModel.PlaySearchItemCommand.Execute(null);
+    }
+
+    private void PlaylistItemsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_viewModel.SelectedPlaylistItem != null && _viewModel.PlayPlaylistItemCommand.CanExecute(null))
+            _viewModel.PlayPlaylistItemCommand.Execute(null);
+    }
+
+    private void DownloadsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_viewModel.SelectedDownload != null && _viewModel.PlayDownloadItemCommand.CanExecute(null))
+            _viewModel.PlayDownloadItemCommand.Execute(null);
+    }
+
+    private void FavoritesList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_viewModel.SelectedFavoriteItem != null && _viewModel.PlayFavoriteItemCommand.CanExecute(null))
+            _viewModel.PlayFavoriteItemCommand.Execute(null);
+    }
+
+    private void HistoryList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_viewModel.SelectedHistoryItem != null && _viewModel.PlayHistoryItemCommand.CanExecute(null))
+            _viewModel.PlayHistoryItemCommand.Execute(null);
     }
 }

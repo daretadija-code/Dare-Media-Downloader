@@ -6,6 +6,7 @@ public sealed class PortablePathService
 {
     public string BaseDirectory { get; }
     public string DataDirectory { get; }
+    public string ManagedToolsDirectory { get; }
     public string DatabasePath { get; }
     public string DefaultDownloadDirectory { get; }
     public bool IsPortableDataMode { get; }
@@ -32,6 +33,19 @@ public sealed class PortablePathService
             IsPortableDataMode = false;
         }
 
+        // Writable tools directory for safe yt-dlp self-healing updates:
+        // Use BaseDirectory\tools if writable (portable mode), otherwise DataDirectory\tools (installed in Program Files).
+        var bundledToolsDir = Path.Combine(BaseDirectory, "tools");
+        if (IsPortableDataMode && CanWriteToDirectory(bundledToolsDir))
+        {
+            ManagedToolsDirectory = bundledToolsDir;
+        }
+        else
+        {
+            ManagedToolsDirectory = Path.Combine(DataDirectory, "tools");
+            Directory.CreateDirectory(ManagedToolsDirectory);
+        }
+
         DatabasePath = Path.Combine(DataDirectory, "dare_media_downloader.db");
 
         var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -39,7 +53,15 @@ public sealed class PortablePathService
         DefaultDownloadDirectory = downloadsDir;
     }
 
-    public string ResolveYtDlpPath() => ResolveToolPath("yt-dlp.exe");
+    public string ResolveYtDlpPath()
+    {
+        // Prefer managed updated yt-dlp.exe if present and non-empty
+        var managed = Path.Combine(ManagedToolsDirectory, "yt-dlp.exe");
+        if (File.Exists(managed) && new FileInfo(managed).Length > 100_000)
+            return managed;
+
+        return ResolveToolPath("yt-dlp.exe");
+    }
 
     public string ResolveFfmpegPath() => ResolveToolPath("ffmpeg.exe");
 
@@ -51,15 +73,19 @@ public sealed class PortablePathService
 
     public string ResolveToolPath(string exeName)
     {
-        // 1. Portable tools folder next to executable
+        // 1. Managed tools folder (always writable)
+        var managed = Path.Combine(ManagedToolsDirectory, exeName);
+        if (File.Exists(managed)) return managed;
+
+        // 2. Portable tools folder next to executable
         var direct = Path.Combine(BaseDirectory, "tools", exeName);
         if (File.Exists(direct)) return direct;
 
-        // 2. Same folder as executable
+        // 3. Same folder as executable
         var sameDir = Path.Combine(BaseDirectory, exeName);
         if (File.Exists(sameDir)) return sameDir;
 
-        // 3. Walk up parent directories (supports running from bin/Debug or tests)
+        // 4. Walk up parent directories (supports running from bin/Debug or tests)
         var current = new DirectoryInfo(BaseDirectory);
         for (int i = 0; i < 6 && current != null; i++)
         {
@@ -68,7 +94,7 @@ public sealed class PortablePathService
             current = current.Parent;
         }
 
-        // 4. System PATH fallback
+        // 5. System PATH fallback
         var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
         foreach (var part in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {

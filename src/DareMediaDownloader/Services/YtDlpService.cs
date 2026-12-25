@@ -41,6 +41,52 @@ public sealed partial class YtDlpService
         return (result.ExitCode == 0, combined);
     }
 
+    /// <summary>
+    /// Resolves a direct playable stream URL (MP4/M4A preferred for native Windows MediaElement playback).
+    /// Returns (StreamUrl, ErrorMessage).
+    /// </summary>
+    public async Task<(string? StreamUrl, string ErrorMessage)> ResolvePlayableStreamUrlAsync(
+        string mediaUrl,
+        bool audioOnly = false,
+        string? cookiesFile = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(mediaUrl) || !IsYtDlpAvailable())
+            return (null, "yt-dlp.exe nije pronađen u folderu tools.");
+
+        // Single-file progressive format preferred so WPF MediaElement can play audio+video directly without separate streams
+        var formatExpr = audioOnly
+            ? "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio/best"
+            : "best[ext=mp4][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]/bestaudio[ext=m4a]/best";
+
+        var args = new List<string>
+        {
+            "-f", formatExpr,
+            "-g",
+            "--no-playlist",
+            "--no-warnings",
+            "--encoding", "utf-8"
+        };
+        AddCookiesArg(args, cookiesFile);
+        args.Add(mediaUrl.Trim());
+
+        var res = await RunCaptureAsync(args, ct);
+        var firstUrl = res.StdOut
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.Trim())
+            .FirstOrDefault(l => l.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                                 l.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
+        if (res.ExitCode == 0 && !string.IsNullOrWhiteSpace(firstUrl))
+            return (firstUrl, string.Empty);
+
+        var err = res.StdErr
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .LastOrDefault(l => l.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
+            ?? res.StdErr.Trim();
+        return (null, string.IsNullOrWhiteSpace(err) ? $"yt-dlp greška ({res.ExitCode})" : err);
+    }
+
     public async Task<List<MediaSearchResult>> SearchAsync(
         string query,
         SearchScope scope,

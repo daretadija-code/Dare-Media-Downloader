@@ -12,9 +12,25 @@ namespace DareMediaDownloader.ViewModels;
 
 public sealed class MainViewModel : ViewModelBase
 {
+    public const int TabIdxHome = 0;
+    public const int TabIdxSearch = 1;
+    public const int TabIdxAudio = 2;
+    public const int TabIdxVideo = 3;
+    public const int TabIdxPlaylists = 4;
+    public const int TabIdxDownloads = 5;
+    public const int TabIdxPlayer = 6;
+    public const int TabIdxFavorites = 7;
+    public const int TabIdxHistory = 8;
+    public const int TabIdxSettings = 9;
+    public const int TabIdxUpdates = 10;
+    public const int TabIdxChangelog = 11;
+    public const int TabIdxStats = 12;
+    public const int TabIdxHelp = 13;
+
     private readonly PortablePathService _paths;
     private readonly DatabaseService _database;
     private readonly YtDlpService _ytDlp;
+    private readonly YouTubeComponentUpdaterService _ytUpdater;
     private readonly DownloadManagerService _downloadManager;
     private readonly UpdateCheckService _updateChecker;
     private readonly GitHubStatsService _statsService;
@@ -42,7 +58,9 @@ public sealed class MainViewModel : ViewModelBase
     private string _audioUrlInput = string.Empty;
     private AudioFormatPreset _selectedAudioPreset;
     private bool _audioIsPlaylist;
-    private string _audioInspectedInfo = "URL / Search -> Inspect / Download Audio.";
+    private string _audioInspectedInfo = "Unesite URL ili naziv pesme i kliknite Analiziraj link da biste videli naziv i detalje pre preuzimanja.";
+    private string _lastInspectedAudioTitle = string.Empty;
+    private string _lastInspectedAudioUrl = string.Empty;
 
     // Video Tab
     private string _videoUrlInput = string.Empty;
@@ -50,11 +68,13 @@ public sealed class MainViewModel : ViewModelBase
     private VideoResolutionOption _selectedVideoResolution;
     private bool _videoExtractAudioOnly;
     private bool _videoIsPlaylist;
-    private string _videoInspectedInfo = "URL -> Inspect / Download Video.";
+    private string _videoInspectedInfo = "Unesite URL videa i kliknite Analiziraj link da biste videli naziv i detalje pre preuzimanja.";
+    private string _lastInspectedVideoTitle = string.Empty;
+    private string _lastInspectedVideoUrl = string.Empty;
 
     // Playlist Tab
     private string _playlistInput = string.Empty;
-    private string _playlistStatusInfo = "Playlist URL / Artist search.";
+    private string _playlistStatusInfo = "Unesite URL plejliste ili naziv izvođača.";
     private MediaSearchResult? _selectedPlaylistItem;
     private bool _playlistDownloadAsAudio = true;
     private AudioFormatPreset _playlistAudioPreset;
@@ -63,6 +83,22 @@ public sealed class MainViewModel : ViewModelBase
 
     // Downloads Tab
     private DownloadItem? _selectedDownload;
+
+    // Built-in Media Player Tab
+    private string _playerCurrentTitle = "Nema učitanog sadržaja";
+    private string _playerCurrentAuthor = string.Empty;
+    private string _playerCurrentSource = string.Empty;
+    private string _playerStatusText = "Zaustavljeno";
+    private bool _playerIsPlaying;
+    private bool _playerIsMuted;
+    private int _playerVolume = AppSettings.DefaultPlayerVolume;
+    private double _playerPositionSeconds;
+    private double _playerDurationSeconds;
+    private bool _playerHasMedia;
+
+    // Favorites Tab
+    private string _favoritesFilter = string.Empty;
+    private FavoriteItem? _selectedFavoriteItem;
 
     // History Tab
     private string _historyFilter = string.Empty;
@@ -77,15 +113,17 @@ public sealed class MainViewModel : ViewModelBase
     private int _settingsMaxConcurrentDownloads = 2;
     private LanguageOption _settingsSelectedLanguage;
     private bool _settingsAutoCheckUpdates = true;
+    private bool _settingsAutoUpdateYouTubeComponents = true;
     private bool _settingsSaveDownloadHistory = true;
     private string _settingsCookiesFilePath = string.Empty;
 
     // Updates, Changelog, Stats, Help
     private string _ytDlpVersion = "...";
+    private string _ytComponentStatusText = "Provera YouTube komponente (yt-dlp)...";
     private string _ffmpegStatus = "...";
     private string _updateStatusText = string.Empty;
     private UpdateInfo? _latestUpdateInfo;
-    private string _latestCheckedVersionDisplay = "4.0";
+    private string _latestCheckedVersionDisplay = "4.1";
     private string _latestReleaseNotesDisplay = string.Empty;
     private bool _canApplyUpdate;
 
@@ -93,10 +131,20 @@ public sealed class MainViewModel : ViewModelBase
     private string _changelogStatusNote = string.Empty;
     private GitHubStatsInfo _statsInfo = new();
 
+    // Events for MediaElement host in MainWindow
+    public event Action<Uri, string, bool>? PlayerLoadRequested;
+    public event Action? PlayerPlayRequested;
+    public event Action? PlayerPauseRequested;
+    public event Action? PlayerStopRequested;
+    public event Action<double>? PlayerSeekDeltaRequested;
+    public event Action<double>? PlayerSeekAbsoluteRequested;
+    public event Action<double, bool>? PlayerVolumeApplyRequested;
+
     public LocalizationService Loc { get; } = new();
     public ObservableCollection<MediaSearchResult> SearchResults { get; } = [];
     public ObservableCollection<MediaSearchResult> PlaylistItems { get; } = [];
     public ObservableCollection<DownloadItem> Downloads => _downloadManager.Downloads;
+    public ObservableCollection<FavoriteItem> Favorites { get; } = [];
     public ObservableCollection<HistoryItem> HistoryItems { get; } = [];
     public ObservableCollection<ChangelogEntry> ChangelogEntries { get; } = [];
     public ObservableCollection<ReleaseAssetStat> StatsAssets { get; } = [];
@@ -124,8 +172,8 @@ public sealed class MainViewModel : ViewModelBase
         : "Portable (Self-Contained x64)";
     public string RepositoryUrl => UpdateCheckService.RepositoryHtmlUrl;
     public string DataStorageInfo => _paths.IsPortableDataMode
-        ? $"Portable data: {_paths.DataDirectory}"
-        : $"User data: {_paths.DataDirectory}";
+        ? $"Portable data: {_paths.DataDirectory} | Tools: {_paths.ManagedToolsDirectory}"
+        : $"User data: {_paths.DataDirectory} | Tools: {_paths.ManagedToolsDirectory}";
 
     public bool IsLicenseAccepted => _settings.LicenseAccepted;
 
@@ -138,7 +186,20 @@ public sealed class MainViewModel : ViewModelBase
     public string SearchQuery { get => _searchQuery; set => SetProperty(ref _searchQuery, value); }
     public SearchScopeOption SelectedSearchScope { get => _selectedSearchScope; set => SetProperty(ref _selectedSearchScope, value); }
     public int SearchResultLimit { get => _searchResultLimit; set => SetProperty(ref _searchResultLimit, value); }
-    public MediaSearchResult? SelectedSearchResult { get => _selectedSearchResult; set => SetProperty(ref _selectedSearchResult, value); }
+    public MediaSearchResult? SelectedSearchResult
+    {
+        get => _selectedSearchResult;
+        set
+        {
+            if (SetProperty(ref _selectedSearchResult, value))
+                OnPropertyChanged(nameof(SelectedSearchPreviewText));
+        }
+    }
+    public string SelectedSearchPreviewText => SelectedSearchResult == null
+        ? Loc["InfoSelectItemHint"]
+        : $"{Loc["ColTitle"]}: {SelectedSearchResult.Title}  |  {SelectedSearchResult.DetailsSummary}" +
+          (string.IsNullOrWhiteSpace(SelectedSearchResult.FileSizeEstimate) ? "" : $"  |  {SelectedSearchResult.FileSizeEstimate}");
+
     public AudioFormatPreset SearchAudioPreset { get => _searchAudioPreset; set => SetProperty(ref _searchAudioPreset, value); }
     public VideoFormatOption SearchVideoFormat { get => _searchVideoFormat; set => SetProperty(ref _searchVideoFormat, value); }
     public VideoResolutionOption SearchVideoResolution { get => _searchVideoResolution; set => SetProperty(ref _searchVideoResolution, value); }
@@ -157,14 +218,114 @@ public sealed class MainViewModel : ViewModelBase
 
     public string PlaylistInput { get => _playlistInput; set => SetProperty(ref _playlistInput, value); }
     public string PlaylistStatusInfo { get => _playlistStatusInfo; set => SetProperty(ref _playlistStatusInfo, value); }
-    public MediaSearchResult? SelectedPlaylistItem { get => _selectedPlaylistItem; set => SetProperty(ref _selectedPlaylistItem, value); }
+    public MediaSearchResult? SelectedPlaylistItem
+    {
+        get => _selectedPlaylistItem;
+        set
+        {
+            if (SetProperty(ref _selectedPlaylistItem, value))
+                OnPropertyChanged(nameof(SelectedPlaylistPreviewText));
+        }
+    }
+    public string SelectedPlaylistPreviewText => SelectedPlaylistItem == null
+        ? Loc["InfoSelectItemHint"]
+        : $"{Loc["ColTitle"]}: {SelectedPlaylistItem.Title}  |  {SelectedPlaylistItem.DetailsSummary}";
+
     public bool PlaylistDownloadAsAudio { get => _playlistDownloadAsAudio; set => SetProperty(ref _playlistDownloadAsAudio, value); }
     public AudioFormatPreset PlaylistAudioPreset { get => _playlistAudioPreset; set => SetProperty(ref _playlistAudioPreset, value); }
     public VideoFormatOption PlaylistVideoFormat { get => _playlistVideoFormat; set => SetProperty(ref _playlistVideoFormat, value); }
     public VideoResolutionOption PlaylistVideoResolution { get => _playlistVideoResolution; set => SetProperty(ref _playlistVideoResolution, value); }
 
     public DownloadItem? SelectedDownload { get => _selectedDownload; set => SetProperty(ref _selectedDownload, value); }
+    public string DownloadsSummaryText =>
+        $"{Loc["DownloadsActiveLabel"]}: {_downloadManager.ActiveCount} / {_settings.MaxConcurrentDownloads}  |  " +
+        $"{Loc["DownloadsQueuedLabel"]}: {_downloadManager.QueuedCount}  |  " +
+        $"{Loc["DownloadsCompletedLabel"]}: {_downloadManager.CompletedCount}";
 
+    // Media Player properties
+    public string PlayerCurrentTitle { get => _playerCurrentTitle; set => SetProperty(ref _playerCurrentTitle, value); }
+    public string PlayerCurrentAuthor { get => _playerCurrentAuthor; set => SetProperty(ref _playerCurrentAuthor, value); }
+    public string PlayerCurrentSource { get => _playerCurrentSource; set => SetProperty(ref _playerCurrentSource, value); }
+    public string PlayerStatusText { get => _playerStatusText; set => SetProperty(ref _playerStatusText, value); }
+    public bool PlayerHasMedia { get => _playerHasMedia; set => SetProperty(ref _playerHasMedia, value); }
+
+    public bool PlayerIsPlaying
+    {
+        get => _playerIsPlaying;
+        set
+        {
+            if (SetProperty(ref _playerIsPlaying, value))
+                OnPropertyChanged(nameof(PlayerPlayPauseLabel));
+        }
+    }
+    public string PlayerPlayPauseLabel => PlayerIsPlaying ? Loc["PlayerPause"] : Loc["PlayerPlay"];
+
+    public bool PlayerIsMuted
+    {
+        get => _playerIsMuted;
+        set
+        {
+            if (SetProperty(ref _playerIsMuted, value))
+            {
+                OnPropertyChanged(nameof(PlayerMuteLabel));
+                PlayerVolumeApplyRequested?.Invoke(_playerVolume / 100.0, _playerIsMuted);
+            }
+        }
+    }
+    public string PlayerMuteLabel => PlayerIsMuted ? Loc["PlayerUnmute"] : Loc["PlayerMute"];
+
+    public int PlayerVolume
+    {
+        get => _playerVolume;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 100);
+            if (SetProperty(ref _playerVolume, clamped))
+            {
+                OnPropertyChanged(nameof(PlayerVolumeDisplay));
+                _settings.PlayerVolume = clamped;
+                _database.SaveSettings(_settings);
+                PlayerVolumeApplyRequested?.Invoke(clamped / 100.0, _playerIsMuted);
+            }
+        }
+    }
+    public string PlayerVolumeDisplay => $"{PlayerVolume}%";
+
+    public double PlayerPositionSeconds
+    {
+        get => _playerPositionSeconds;
+        set
+        {
+            if (SetProperty(ref _playerPositionSeconds, Math.Max(0, value)))
+                OnPropertyChanged(nameof(PlayerTimeDisplay));
+        }
+    }
+
+    public double PlayerDurationSeconds
+    {
+        get => _playerDurationSeconds;
+        set
+        {
+            if (SetProperty(ref _playerDurationSeconds, Math.Max(0, value)))
+                OnPropertyChanged(nameof(PlayerTimeDisplay));
+        }
+    }
+
+    public string PlayerTimeDisplay => $"{FormatPlayerTime(PlayerPositionSeconds)} / {FormatPlayerTime(PlayerDurationSeconds)}";
+
+    // Favorites properties
+    public string FavoritesFilter
+    {
+        get => _favoritesFilter;
+        set
+        {
+            if (SetProperty(ref _favoritesFilter, value))
+                LoadFavorites();
+        }
+    }
+    public FavoriteItem? SelectedFavoriteItem { get => _selectedFavoriteItem; set => SetProperty(ref _selectedFavoriteItem, value); }
+
+    // History properties
     public string HistoryFilter
     {
         get => _historyFilter;
@@ -176,6 +337,7 @@ public sealed class MainViewModel : ViewModelBase
     }
     public HistoryItem? SelectedHistoryItem { get => _selectedHistoryItem; set => SetProperty(ref _selectedHistoryItem, value); }
 
+    // Settings properties
     public string SettingsDownloadFolder { get => _settingsDownloadFolder; set => SetProperty(ref _settingsDownloadFolder, value); }
     public string SettingsAudioFormat { get => _settingsAudioFormat; set => SetProperty(ref _settingsAudioFormat, value); }
     public string SettingsAudioQuality { get => _settingsAudioQuality; set => SetProperty(ref _settingsAudioQuality, value); }
@@ -192,15 +354,22 @@ public sealed class MainViewModel : ViewModelBase
                 Loc.CurrentLanguage = value.Code;
                 _settings.Language = value.Code;
                 _database.SaveSettings(_settings);
+                OnPropertyChanged(nameof(PlayerPlayPauseLabel));
+                OnPropertyChanged(nameof(PlayerMuteLabel));
+                OnPropertyChanged(nameof(DownloadsSummaryText));
+                OnPropertyChanged(nameof(SelectedSearchPreviewText));
+                OnPropertyChanged(nameof(SelectedPlaylistPreviewText));
                 AnnounceAndSetStatus($"{Loc["SettingsLanguageLabel"].Replace("_", "")} {value.NativeName}");
             }
         }
     }
     public bool SettingsAutoCheckUpdates { get => _settingsAutoCheckUpdates; set => SetProperty(ref _settingsAutoCheckUpdates, value); }
+    public bool SettingsAutoUpdateYouTubeComponents { get => _settingsAutoUpdateYouTubeComponents; set => SetProperty(ref _settingsAutoUpdateYouTubeComponents, value); }
     public bool SettingsSaveDownloadHistory { get => _settingsSaveDownloadHistory; set => SetProperty(ref _settingsSaveDownloadHistory, value); }
     public string SettingsCookiesFilePath { get => _settingsCookiesFilePath; set => SetProperty(ref _settingsCookiesFilePath, value); }
 
     public string YtDlpVersion { get => _ytDlpVersion; set => SetProperty(ref _ytDlpVersion, value); }
+    public string YtComponentStatusText { get => _ytComponentStatusText; set => SetProperty(ref _ytComponentStatusText, value); }
     public string FfmpegStatus { get => _ffmpegStatus; set => SetProperty(ref _ffmpegStatus, value); }
     public string UpdateStatusText { get => _updateStatusText; set => SetProperty(ref _updateStatusText, value); }
     public string LatestCheckedVersionDisplay { get => _latestCheckedVersionDisplay; set => SetProperty(ref _latestCheckedVersionDisplay, value); }
@@ -233,6 +402,8 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand DownloadSearchVideoCommand { get; }
     public ICommand QueueSearchAudioCommand { get; }
     public ICommand QueueSearchVideoCommand { get; }
+    public ICommand PlaySearchItemCommand { get; }
+    public ICommand AddSearchToFavoritesCommand { get; }
     public ICommand CopySearchLinkCommand { get; }
     public ICommand ShowSearchInfoCommand { get; }
     public ICommand OpenSearchItemAsPlaylistCommand { get; }
@@ -250,6 +421,8 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand ClearPlaylistSelectionCommand { get; }
     public ICommand DownloadSelectedPlaylistCommand { get; }
     public ICommand DownloadEntirePlaylistCommand { get; }
+    public ICommand PlayPlaylistItemCommand { get; }
+    public ICommand AddPlaylistToFavoritesCommand { get; }
     public ICommand CopyPlaylistLinkCommand { get; }
     public ICommand ShowPlaylistInfoCommand { get; }
 
@@ -257,15 +430,44 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand ResumeDownloadCommand { get; }
     public ICommand CancelDownloadCommand { get; }
     public ICommand RetryDownloadCommand { get; }
+    public ICommand PauseAllDownloadsCommand { get; }
+    public ICommand ResumeAllDownloadsCommand { get; }
+    public ICommand RetryAllFailedDownloadsCommand { get; }
+    public ICommand PlayDownloadItemCommand { get; }
     public ICommand OpenDownloadFolderCommand { get; }
     public ICommand ClearCompletedDownloadsCommand { get; }
 
+    // Player Commands
+    public ICommand PlayerOpenFileCommand { get; }
+    public ICommand PlayerPlayPauseCommand { get; }
+    public ICommand PlayerStopCommand { get; }
+    public ICommand PlayerRewindCommand { get; }
+    public ICommand PlayerForwardCommand { get; }
+    public ICommand PlayerToggleMuteCommand { get; }
+    public ICommand PlayerVolumeDownCommand { get; }
+    public ICommand PlayerVolumeUpCommand { get; }
+    public ICommand PlayerAddCurrentToFavoritesCommand { get; }
+
+    // Favorites Commands
+    public ICommand RefreshFavoritesCommand { get; }
+    public ICommand PlayFavoriteItemCommand { get; }
+    public ICommand DownloadFavoriteAudioCommand { get; }
+    public ICommand DownloadFavoriteVideoCommand { get; }
+    public ICommand CopyFavoriteLinkCommand { get; }
+    public ICommand ShowFavoriteInfoCommand { get; }
+    public ICommand RemoveFavoriteCommand { get; }
+    public ICommand ClearFavoritesCommand { get; }
+
+    // History Commands
     public ICommand RefreshHistoryCommand { get; }
+    public ICommand PlayHistoryItemCommand { get; }
+    public ICommand AddHistoryToFavoritesCommand { get; }
     public ICommand OpenHistoryFolderCommand { get; }
     public ICommand RedownloadHistoryCommand { get; }
     public ICommand DeleteHistoryItemCommand { get; }
     public ICommand ClearHistoryCommand { get; }
 
+    // Settings & Updates Commands
     public ICommand BrowseDownloadFolderCommand { get; }
     public ICommand BrowseCookiesFileCommand { get; }
     public ICommand SaveSettingsCommand { get; }
@@ -290,13 +492,13 @@ public sealed class MainViewModel : ViewModelBase
         _paths = paths;
         _database = database;
         _ytDlp = ytDlp;
+        _ytUpdater = new YouTubeComponentUpdaterService(_paths);
         _announcer = announcer;
         _updateChecker = new UpdateCheckService();
         _statsService = new GitHubStatsService(_database);
         _changelogService = new ChangelogService(_database);
 
         _settings = _database.LoadSettings(_paths.DefaultDownloadDirectory);
-        // If installer already recorded license acceptance during Setup, honor it
         if (!_settings.LicenseAccepted && File.Exists(Path.Combine(_paths.BaseDirectory, "license_accepted.flag")))
         {
             _settings.LicenseAccepted = true;
@@ -304,6 +506,7 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         _settingsSelectedLanguage = ResolveLanguageOption(_settings.Language);
+        _playerVolume = Math.Clamp(_settings.PlayerVolume, 0, 100);
         ApplySettingsToUi();
 
         _selectedSearchScope = SearchScopes[0];
@@ -319,8 +522,15 @@ public sealed class MainViewModel : ViewModelBase
         _playlistVideoFormat = _searchVideoFormat;
         _playlistVideoResolution = _searchVideoResolution;
 
-        _downloadManager = new DownloadManagerService(_ytDlp, _database, () => _settings, AnnounceAndSetStatus);
+        _downloadManager = new DownloadManagerService(_ytDlp, _database, () => _settings, AnnounceAndSetStatus, _ytUpdater);
         _downloadManager.HistoryUpdated += () => Application.Current?.Dispatcher.BeginInvoke(LoadHistory);
+        _downloadManager.YtDlpVersionUpdated += ver => Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            YtDlpVersion = ver;
+            YtComponentStatusText = $"YouTube komponenta yt-dlp je automatski ažurirana na verziju {ver}.";
+        });
+        _downloadManager.CountsChanged += () => Application.Current?.Dispatcher.BeginInvoke(() =>
+            OnPropertyChanged(nameof(DownloadsSummaryText)));
 
         // Commands
         QuickSearchCommand = new AsyncRelayCommand(QuickSearchAsync);
@@ -332,6 +542,8 @@ public sealed class MainViewModel : ViewModelBase
         DownloadSearchVideoCommand = new RelayCommand(() => DownloadFromSearch(MediaDownloadKind.Video, switchTab: true));
         QueueSearchAudioCommand = new RelayCommand(() => DownloadFromSearch(MediaDownloadKind.Audio, switchTab: false));
         QueueSearchVideoCommand = new RelayCommand(() => DownloadFromSearch(MediaDownloadKind.Video, switchTab: false));
+        PlaySearchItemCommand = new AsyncRelayCommand(() => PlayMediaSearchResultAsync(SelectedSearchResult));
+        AddSearchToFavoritesCommand = new RelayCommand(() => AddSearchResultToFavorites(SelectedSearchResult));
         CopySearchLinkCommand = new RelayCommand(() => CopyItemLink(SelectedSearchResult));
         ShowSearchInfoCommand = new RelayCommand(() => ShowItemDetails(SelectedSearchResult));
         OpenSearchItemAsPlaylistCommand = new AsyncRelayCommand(OpenSelectedSearchPlaylistAsync);
@@ -349,6 +561,8 @@ public sealed class MainViewModel : ViewModelBase
         ClearPlaylistSelectionCommand = new RelayCommand(() => SetAllSelection(PlaylistItems, false, Loc["BtnClearSelection"]));
         DownloadSelectedPlaylistCommand = new RelayCommand(DownloadSelectedPlaylistItems);
         DownloadEntirePlaylistCommand = new RelayCommand(DownloadEntirePlaylist);
+        PlayPlaylistItemCommand = new AsyncRelayCommand(() => PlayMediaSearchResultAsync(SelectedPlaylistItem));
+        AddPlaylistToFavoritesCommand = new RelayCommand(() => AddSearchResultToFavorites(SelectedPlaylistItem));
         CopyPlaylistLinkCommand = new RelayCommand(() => CopyItemLink(SelectedPlaylistItem));
         ShowPlaylistInfoCommand = new RelayCommand(() => ShowItemDetails(SelectedPlaylistItem));
 
@@ -356,6 +570,10 @@ public sealed class MainViewModel : ViewModelBase
         ResumeDownloadCommand = new RelayCommand(() => { if (SelectedDownload != null) _downloadManager.Resume(SelectedDownload); });
         CancelDownloadCommand = new RelayCommand(() => { if (SelectedDownload != null) _downloadManager.Cancel(SelectedDownload); });
         RetryDownloadCommand = new RelayCommand(() => { if (SelectedDownload != null) _downloadManager.Retry(SelectedDownload); });
+        PauseAllDownloadsCommand = new RelayCommand(() => _downloadManager.PauseAll());
+        ResumeAllDownloadsCommand = new RelayCommand(() => _downloadManager.ResumeAll());
+        RetryAllFailedDownloadsCommand = new RelayCommand(() => _downloadManager.RetryAllFailed());
+        PlayDownloadItemCommand = new AsyncRelayCommand(PlaySelectedDownloadAsync);
         OpenDownloadFolderCommand = new RelayCommand(OpenSelectedDownloadFolder);
         ClearCompletedDownloadsCommand = new RelayCommand(() =>
         {
@@ -363,12 +581,58 @@ public sealed class MainViewModel : ViewModelBase
             AnnounceAndSetStatus($"{Loc["BtnClearCompleted"]}: {count}.");
         });
 
+        // Player Commands
+        PlayerOpenFileCommand = new RelayCommand(OpenLocalMediaFile);
+        PlayerPlayPauseCommand = new RelayCommand(TogglePlayerPlayPause);
+        PlayerStopCommand = new RelayCommand(StopPlayer);
+        PlayerRewindCommand = new RelayCommand(() => SeekPlayerDelta(-10));
+        PlayerForwardCommand = new RelayCommand(() => SeekPlayerDelta(10));
+        PlayerToggleMuteCommand = new RelayCommand(() =>
+        {
+            PlayerIsMuted = !PlayerIsMuted;
+            AnnounceAndSetStatus(PlayerIsMuted ? Loc["PlayerMute"] : $"{Loc["PlayerVolumeLabel"].Replace("_", "")} {PlayerVolume}%");
+        });
+        PlayerVolumeDownCommand = new RelayCommand(() =>
+        {
+            PlayerVolume = Math.Max(0, PlayerVolume - 5);
+            AnnounceAndSetStatus($"{Loc["PlayerVolumeLabel"].Replace("_", "")} {PlayerVolume}%");
+        });
+        PlayerVolumeUpCommand = new RelayCommand(() =>
+        {
+            PlayerVolume = Math.Min(100, PlayerVolume + 5);
+            AnnounceAndSetStatus($"{Loc["PlayerVolumeLabel"].Replace("_", "")} {PlayerVolume}%");
+        });
+        PlayerAddCurrentToFavoritesCommand = new RelayCommand(AddCurrentPlayerTrackToFavorites);
+
+        // Favorites Commands
+        RefreshFavoritesCommand = new RelayCommand(LoadFavorites);
+        PlayFavoriteItemCommand = new AsyncRelayCommand(PlaySelectedFavoriteAsync);
+        DownloadFavoriteAudioCommand = new RelayCommand(() => DownloadSelectedFavorite(MediaDownloadKind.Audio));
+        DownloadFavoriteVideoCommand = new RelayCommand(() => DownloadSelectedFavorite(MediaDownloadKind.Video));
+        CopyFavoriteLinkCommand = new RelayCommand(() =>
+        {
+            if (SelectedFavoriteItem == null || string.IsNullOrWhiteSpace(SelectedFavoriteItem.Url)) return;
+            try
+            {
+                Clipboard.SetText(SelectedFavoriteItem.Url);
+                AnnounceAndSetStatus($"{Loc["CtxCopyLink"]}: {SelectedFavoriteItem.Title}");
+            }
+            catch { }
+        });
+        ShowFavoriteInfoCommand = new RelayCommand(ShowSelectedFavoriteInfo);
+        RemoveFavoriteCommand = new RelayCommand(RemoveSelectedFavorite);
+        ClearFavoritesCommand = new RelayCommand(ClearAllFavorites);
+
+        // History Commands
         RefreshHistoryCommand = new RelayCommand(LoadHistory);
+        PlayHistoryItemCommand = new AsyncRelayCommand(PlaySelectedHistoryAsync);
+        AddHistoryToFavoritesCommand = new RelayCommand(AddSelectedHistoryToFavorites);
         OpenHistoryFolderCommand = new RelayCommand(OpenSelectedHistoryFolder);
         RedownloadHistoryCommand = new RelayCommand(RedownloadSelectedHistory);
         DeleteHistoryItemCommand = new RelayCommand(DeleteSelectedHistoryItem);
         ClearHistoryCommand = new RelayCommand(ClearAllHistory);
 
+        // Settings & Updates Commands
         BrowseDownloadFolderCommand = new RelayCommand(BrowseDownloadFolder);
         BrowseCookiesFileCommand = new RelayCommand(BrowseCookiesFile);
         SaveSettingsCommand = new RelayCommand(SaveSettings);
@@ -386,6 +650,7 @@ public sealed class MainViewModel : ViewModelBase
 
         StatusMessage = Loc["Ready"];
         LoadHistory();
+        LoadFavorites();
 
         var cachedStats = _statsService.LoadCachedStats();
         if (cachedStats != null) StatsInfo = cachedStats;
@@ -424,17 +689,381 @@ public sealed class MainViewModel : ViewModelBase
 
     public async Task InitializeAsync()
     {
+        // Ensure MediaElement receives initial persisted volume (default 50%)
+        PlayerVolumeApplyRequested?.Invoke(PlayerVolume / 100.0, PlayerIsMuted);
+
         FfmpegStatus = _ytDlp.IsFfmpegAvailable() ? "OK (bundled)" : "Missing in tools/";
         YtDlpVersion = await _ytDlp.GetVersionAsync();
+        YtComponentStatusText = $"yt-dlp {YtDlpVersion} ({(_settings.AutoUpdateYouTubeComponents ? "Automatski oporavak uključen" : "Ručno ažuriranje")})";
 
         _ = RefreshStatsAsync(announce: false);
         _ = RefreshChangelogAsync(announce: false);
+
+        // Background safe check for outdated YouTube component (yt-dlp) on startup
+        if (_settings.AutoUpdateYouTubeComponents)
+        {
+            _ = CheckYouTubeComponentInBackgroundAsync();
+        }
 
         if (_settings.AutoCheckUpdates)
         {
             await CheckAppUpdatesAsync(showUpToDateDialog: false);
         }
     }
+
+    private async Task CheckYouTubeComponentInBackgroundAsync()
+    {
+        try
+        {
+            var res = await _ytUpdater.CheckAndUpdateYtDlpAsync(
+                forceUpdate: false,
+                isAutoRecovery: false,
+                onStatus: msg => Application.Current?.Dispatcher.BeginInvoke(() => YtComponentStatusText = msg));
+
+            Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                if (!string.IsNullOrWhiteSpace(res.CurrentVersion) && res.CurrentVersion != "0")
+                    YtDlpVersion = res.CurrentVersion;
+                YtComponentStatusText = res.Message;
+                if (res.Updated)
+                    AnnounceAndSetStatus(res.Message);
+            });
+        }
+        catch
+        {
+            // Non-fatal background check
+        }
+    }
+
+    // --- Built-in Media Player ---
+
+    public void OpenLocalMediaFile()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = Loc["PlayerOpenFile"],
+            Filter = "Audio i Video datoteke|*.mp3;*.wav;*.m4a;*.aac;*.flac;*.wma;*.mp4;*.mkv;*.webm;*.avi;*.wmv;*.mov|Sve datoteke|*.*"
+        };
+
+        if (dlg.ShowDialog() == true && File.Exists(dlg.FileName))
+        {
+            PlayLocalFile(dlg.FileName, Path.GetFileNameWithoutExtension(dlg.FileName));
+        }
+    }
+
+    public void PlayLocalFile(string filePath, string? title = null, string? author = null)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            AnnounceAndSetStatus(Loc["PlayerFileNotFound"]);
+            return;
+        }
+
+        var displayTitle = string.IsNullOrWhiteSpace(title) ? Path.GetFileNameWithoutExtension(filePath) : title;
+        PlayerCurrentTitle = displayTitle;
+        PlayerCurrentAuthor = author ?? string.Empty;
+        PlayerCurrentSource = filePath;
+        PlayerHasMedia = true;
+        PlayerPositionSeconds = 0;
+        PlayerStatusText = Loc["PlayerPlaying"];
+        SelectedTabIndex = TabIdxPlayer;
+
+        PlayerVolumeApplyRequested?.Invoke(PlayerVolume / 100.0, PlayerIsMuted);
+        PlayerLoadRequested?.Invoke(new Uri(filePath, UriKind.Absolute), displayTitle, true);
+        AnnounceAndSetStatus($"{Loc["PlayerPlaying"]}: {displayTitle} ({PlayerVolume}%)");
+    }
+
+    public async Task PlayStreamUrlAsync(string mediaUrl, string title, string author = "", bool audioOnly = false)
+    {
+        if (string.IsNullOrWhiteSpace(mediaUrl)) return;
+
+        IsBusy = true;
+        SelectedTabIndex = TabIdxPlayer;
+        PlayerCurrentTitle = title;
+        PlayerCurrentAuthor = author;
+        PlayerCurrentSource = mediaUrl;
+        PlayerStatusText = Loc["PlayerLoadingStream"];
+        AnnounceAndSetStatus($"{Loc["PlayerLoadingStream"]}: {title}");
+
+        try
+        {
+            var (streamUrl, err) = await _ytDlp.ResolvePlayableStreamUrlAsync(mediaUrl, audioOnly, _settings.CookiesFilePath);
+
+            // Self-healing YouTube recovery if stream resolution failed due to outdated yt-dlp
+            if (string.IsNullOrWhiteSpace(streamUrl) &&
+                _settings.AutoUpdateYouTubeComponents &&
+                YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError(err, mediaUrl))
+            {
+                AnnounceAndSetStatus("Otkriven je zastareli yt-dlp za YouTube reprodukciju. Pokrećem automatsko ažuriranje...");
+                var recovery = await _ytUpdater.TryAutoRecoverAsync(AnnounceAndSetStatus);
+                if (recovery.Success && recovery.Updated)
+                {
+                    YtDlpVersion = recovery.CurrentVersion;
+                    YtComponentStatusText = recovery.Message;
+                    (streamUrl, err) = await _ytDlp.ResolvePlayableStreamUrlAsync(mediaUrl, audioOnly, _settings.CookiesFilePath);
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(streamUrl))
+            {
+                PlayerStatusText = $"{Loc["PlayerError"]}: {err}";
+                AnnounceAndSetStatus(PlayerStatusText);
+                return;
+            }
+
+            PlayerHasMedia = true;
+            PlayerPositionSeconds = 0;
+            PlayerStatusText = Loc["PlayerPlaying"];
+            PlayerVolumeApplyRequested?.Invoke(PlayerVolume / 100.0, PlayerIsMuted);
+            PlayerLoadRequested?.Invoke(new Uri(streamUrl, UriKind.Absolute), title, true);
+            AnnounceAndSetStatus($"{Loc["PlayerPlaying"]}: {title} ({PlayerVolume}%)");
+        }
+        catch (Exception ex)
+        {
+            PlayerStatusText = $"{Loc["PlayerError"]}: {ex.Message}";
+            AnnounceAndSetStatus(PlayerStatusText);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task PlayMediaSearchResultAsync(MediaSearchResult? item)
+    {
+        if (item == null || string.IsNullOrWhiteSpace(item.Url)) return;
+        await PlayStreamUrlAsync(item.Url, item.Title, item.Author, audioOnly: false);
+    }
+
+    private async Task PlaySelectedDownloadAsync()
+    {
+        if (SelectedDownload == null) return;
+        if (!string.IsNullOrWhiteSpace(SelectedDownload.OutputPath) && File.Exists(SelectedDownload.OutputPath))
+        {
+            PlayLocalFile(SelectedDownload.OutputPath, SelectedDownload.Title, SelectedDownload.Author);
+            return;
+        }
+
+        if (IsHttpUrl(SelectedDownload.Url))
+        {
+            await PlayStreamUrlAsync(SelectedDownload.Url, SelectedDownload.Title, SelectedDownload.Author,
+                audioOnly: SelectedDownload.Kind == MediaDownloadKind.Audio);
+        }
+    }
+
+    private async Task PlaySelectedHistoryAsync()
+    {
+        if (SelectedHistoryItem == null) return;
+        if (!string.IsNullOrWhiteSpace(SelectedHistoryItem.OutputPath) && File.Exists(SelectedHistoryItem.OutputPath))
+        {
+            PlayLocalFile(SelectedHistoryItem.OutputPath, SelectedHistoryItem.Title, SelectedHistoryItem.Author);
+            return;
+        }
+
+        if (IsHttpUrl(SelectedHistoryItem.Url))
+        {
+            await PlayStreamUrlAsync(SelectedHistoryItem.Url, SelectedHistoryItem.Title, SelectedHistoryItem.Author);
+        }
+    }
+
+    private async Task PlaySelectedFavoriteAsync()
+    {
+        if (SelectedFavoriteItem == null) return;
+        if (File.Exists(SelectedFavoriteItem.Url))
+        {
+            PlayLocalFile(SelectedFavoriteItem.Url, SelectedFavoriteItem.Title, SelectedFavoriteItem.Author);
+            return;
+        }
+        await PlayStreamUrlAsync(SelectedFavoriteItem.Url, SelectedFavoriteItem.Title, SelectedFavoriteItem.Author);
+    }
+
+    public void TogglePlayerPlayPause()
+    {
+        if (!PlayerHasMedia)
+        {
+            OpenLocalMediaFile();
+            return;
+        }
+
+        if (PlayerIsPlaying)
+        {
+            PlayerPauseRequested?.Invoke();
+            PlayerIsPlaying = false;
+            PlayerStatusText = Loc["PlayerPaused"];
+            AnnounceAndSetStatus(Loc["PlayerPaused"]);
+        }
+        else
+        {
+            PlayerPlayRequested?.Invoke();
+            PlayerIsPlaying = true;
+            PlayerStatusText = Loc["PlayerPlaying"];
+            AnnounceAndSetStatus(Loc["PlayerPlaying"]);
+        }
+    }
+
+    public void StopPlayer()
+    {
+        PlayerStopRequested?.Invoke();
+        PlayerIsPlaying = false;
+        PlayerPositionSeconds = 0;
+        PlayerStatusText = Loc["PlayerStopped"];
+        AnnounceAndSetStatus(Loc["PlayerStopped"]);
+    }
+
+    public void SeekPlayerDelta(double deltaSeconds)
+    {
+        if (!PlayerHasMedia) return;
+        PlayerSeekDeltaRequested?.Invoke(deltaSeconds);
+    }
+
+    public void SeekPlayerAbsolute(double positionSeconds)
+    {
+        if (!PlayerHasMedia) return;
+        PlayerSeekAbsoluteRequested?.Invoke(positionSeconds);
+    }
+
+    public void OnPlayerMediaOpened(double durationSeconds)
+    {
+        PlayerDurationSeconds = durationSeconds;
+        PlayerIsPlaying = true;
+        PlayerStatusText = Loc["PlayerPlaying"];
+    }
+
+    public void OnPlayerMediaEnded()
+    {
+        PlayerIsPlaying = false;
+        PlayerPositionSeconds = 0;
+        PlayerStatusText = Loc["PlayerStopped"];
+        AnnounceAndSetStatus($"{Loc["PlayerStopped"]}: {PlayerCurrentTitle}");
+    }
+
+    public void OnPlayerMediaFailed(string error)
+    {
+        PlayerIsPlaying = false;
+        PlayerStatusText = $"{Loc["PlayerError"]}: {error}";
+        AnnounceAndSetStatus(PlayerStatusText);
+    }
+
+    public void OnPlayerPositionTick(double positionSeconds, double durationSeconds)
+    {
+        PlayerPositionSeconds = positionSeconds;
+        if (durationSeconds > 0)
+            PlayerDurationSeconds = durationSeconds;
+    }
+
+    // --- Favorites ---
+
+    private void LoadFavorites()
+    {
+        var items = _database.GetFavorites(FavoritesFilter);
+        Favorites.Clear();
+        foreach (var f in items) Favorites.Add(f);
+    }
+
+    private void AddSearchResultToFavorites(MediaSearchResult? item)
+    {
+        if (item == null || string.IsNullOrWhiteSpace(item.Url)) return;
+        _database.AddFavorite(new FavoriteItem
+        {
+            Title = item.Title,
+            Author = item.Author,
+            Url = item.Url,
+            Source = item.Source,
+            DurationDisplay = item.DurationDisplay,
+            ContentType = item.ContentType,
+            IsPlaylist = item.IsPlaylist,
+            AddedAt = DateTime.Now
+        });
+        LoadFavorites();
+        AnnounceAndSetStatus($"{Loc["FavAdded"]}: {item.Title}");
+    }
+
+    private void AddSelectedHistoryToFavorites()
+    {
+        if (SelectedHistoryItem == null) return;
+        _database.AddFavorite(new FavoriteItem
+        {
+            Title = SelectedHistoryItem.Title,
+            Author = SelectedHistoryItem.Author,
+            Url = string.IsNullOrWhiteSpace(SelectedHistoryItem.Url) ? SelectedHistoryItem.OutputPath : SelectedHistoryItem.Url,
+            Source = SelectedHistoryItem.Source,
+            DurationDisplay = "-",
+            ContentType = SelectedHistoryItem.MediaKind,
+            IsPlaylist = false,
+            AddedAt = DateTime.Now
+        });
+        LoadFavorites();
+        AnnounceAndSetStatus($"{Loc["FavAdded"]}: {SelectedHistoryItem.Title}");
+    }
+
+    private void AddCurrentPlayerTrackToFavorites()
+    {
+        if (string.IsNullOrWhiteSpace(PlayerCurrentSource)) return;
+        _database.AddFavorite(new FavoriteItem
+        {
+            Title = PlayerCurrentTitle,
+            Author = PlayerCurrentAuthor,
+            Url = PlayerCurrentSource,
+            Source = IsHttpUrl(PlayerCurrentSource) ? "Web" : "Local",
+            DurationDisplay = FormatPlayerTime(PlayerDurationSeconds),
+            ContentType = "Audio / Video",
+            IsPlaylist = false,
+            AddedAt = DateTime.Now
+        });
+        LoadFavorites();
+        AnnounceAndSetStatus($"{Loc["FavAdded"]}: {PlayerCurrentTitle}");
+    }
+
+    private void DownloadSelectedFavorite(MediaDownloadKind kind)
+    {
+        if (SelectedFavoriteItem == null || !IsHttpUrl(SelectedFavoriteItem.Url)) return;
+        if (kind == MediaDownloadKind.Audio)
+        {
+            var preset = SupportedFormatOptions.FindAudioPreset(_settings.DefaultAudioFormat, _settings.DefaultAudioQuality);
+            EnqueueMediaItem(SelectedFavoriteItem.Title, SelectedFavoriteItem.Url, SelectedFavoriteItem.Author,
+                SelectedFavoriteItem.Source, MediaDownloadKind.Audio, preset.Format, preset.Quality, SelectedFavoriteItem.IsPlaylist);
+        }
+        else
+        {
+            EnqueueMediaItem(SelectedFavoriteItem.Title, SelectedFavoriteItem.Url, SelectedFavoriteItem.Author,
+                SelectedFavoriteItem.Source, MediaDownloadKind.Video, _settings.DefaultVideoFormat, _settings.DefaultVideoResolution, SelectedFavoriteItem.IsPlaylist);
+        }
+        SelectedTabIndex = TabIdxDownloads;
+    }
+
+    private void ShowSelectedFavoriteInfo()
+    {
+        if (SelectedFavoriteItem == null) return;
+        var details =
+            $"{Loc["ColTitle"]}: {SelectedFavoriteItem.Title}\n" +
+            $"Author: {(string.IsNullOrWhiteSpace(SelectedFavoriteItem.Author) ? "-" : SelectedFavoriteItem.Author)}\n" +
+            $"Duration: {SelectedFavoriteItem.DurationDisplay}\n" +
+            $"{Loc["ColKind"]}: {SelectedFavoriteItem.ContentType}\n" +
+            $"Source: {SelectedFavoriteItem.Source}\n" +
+            $"Added: {SelectedFavoriteItem.AddedAtDisplay}\n" +
+            $"URL: {SelectedFavoriteItem.Url}";
+        MessageBox.Show(details, Loc["CtxShowInfo"], MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void RemoveSelectedFavorite()
+    {
+        if (SelectedFavoriteItem == null) return;
+        var title = SelectedFavoriteItem.Title;
+        _database.DeleteFavorite(SelectedFavoriteItem.Id);
+        LoadFavorites();
+        AnnounceAndSetStatus($"{Loc["FavRemoved"]}: {title}");
+    }
+
+    private void ClearAllFavorites()
+    {
+        var res = MessageBox.Show(Loc["BtnClearFavorites"] + "?", Loc["AppTitle"], MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (res != MessageBoxResult.Yes) return;
+        _database.ClearFavorites();
+        LoadFavorites();
+        AnnounceAndSetStatus(Loc["BtnClearFavorites"]);
+    }
+
+    // --- Changelog & Stats ---
 
     private async Task RefreshChangelogAsync(bool announce)
     {
@@ -488,6 +1117,8 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
+    // --- Search & Download ---
+
     private async Task QuickSearchAsync()
     {
         if (string.IsNullOrWhiteSpace(QuickInput))
@@ -497,7 +1128,7 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         SearchQuery = QuickInput.Trim();
-        SelectedTabIndex = 1;
+        SelectedTabIndex = TabIdxSearch;
         await ExecuteSearchAsync();
     }
 
@@ -509,7 +1140,7 @@ public sealed class MainViewModel : ViewModelBase
         if (!IsHttpUrl(input))
         {
             SearchQuery = input;
-            SelectedTabIndex = 1;
+            SelectedTabIndex = TabIdxSearch;
             _ = ExecuteSearchAsync();
             return;
         }
@@ -524,7 +1155,7 @@ public sealed class MainViewModel : ViewModelBase
             EnqueueMediaItem(input, input, string.Empty, "Web", MediaDownloadKind.Video, _settings.DefaultVideoFormat.ToLowerInvariant(), _settings.DefaultVideoResolution, isPlaylist: input.Contains("list=", StringComparison.OrdinalIgnoreCase));
         }
 
-        SelectedTabIndex = 5;
+        SelectedTabIndex = TabIdxDownloads;
     }
 
     private async Task ExecuteSearchAsync()
@@ -541,6 +1172,18 @@ public sealed class MainViewModel : ViewModelBase
                 SelectedSearchScope.Scope,
                 SearchResultLimit,
                 _settings.CookiesFilePath);
+
+            // If YouTube search returned 0 results unexpectedly and auto-recovery is on, try checking yt-dlp once
+            if (items.Count == 0 && _settings.AutoUpdateYouTubeComponents && SelectedSearchScope.Scope != SearchScope.SoundCloud)
+            {
+                var recovery = await _ytUpdater.TryAutoRecoverAsync(AnnounceAndSetStatus);
+                if (recovery.Success && recovery.Updated)
+                {
+                    YtDlpVersion = recovery.CurrentVersion;
+                    YtComponentStatusText = recovery.Message;
+                    items = await _ytDlp.SearchAsync(SearchQuery, SelectedSearchScope.Scope, SearchResultLimit, _settings.CookiesFilePath);
+                }
+            }
 
             SearchResults.Clear();
             foreach (var item in items)
@@ -589,7 +1232,7 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         AnnounceAndSetStatus($"+{chosen.Count}");
-        if (switchTab) SelectedTabIndex = 5;
+        if (switchTab) SelectedTabIndex = TabIdxDownloads;
     }
 
     private void CopyItemLink(MediaSearchResult? item)
@@ -612,6 +1255,7 @@ public sealed class MainViewModel : ViewModelBase
             $"Duration: {item.DurationDisplay}\n" +
             $"{Loc["ColKind"]}: {item.ContentType}\n" +
             $"Source: {item.Source}\n" +
+            (string.IsNullOrWhiteSpace(item.FileSizeEstimate) ? string.Empty : $"Size: {item.FileSizeEstimate}\n") +
             (item.PlaylistItemCount.HasValue ? $"Items: {item.PlaylistItemCount.Value}\n" : string.Empty) +
             $"URL: {item.Url}";
 
@@ -624,7 +1268,7 @@ public sealed class MainViewModel : ViewModelBase
         if (target == null) return;
 
         PlaylistInput = target.Url;
-        SelectedTabIndex = 4;
+        SelectedTabIndex = TabIdxPlaylists;
         await LoadPlaylistAsync();
     }
 
@@ -655,15 +1299,19 @@ public sealed class MainViewModel : ViewModelBase
             if (info == null) return;
 
             var sizePart = string.IsNullOrWhiteSpace(info.FileSizeEstimate) ? "-" : info.FileSizeEstimate;
-            var summary = $"{info.Title} | {(string.IsNullOrWhiteSpace(info.Author) ? "-" : info.Author)} | {info.DurationDisplay} | {sizePart} | {info.Source}";
+            var summary = $"{Loc["ColTitle"]}: {info.Title} | {(string.IsNullOrWhiteSpace(info.Author) ? "-" : info.Author)} | {info.DurationDisplay} | {sizePart} | {info.Source}";
             if (isAudioTab)
             {
                 AudioInspectedInfo = summary;
+                _lastInspectedAudioTitle = info.Title;
+                _lastInspectedAudioUrl = info.Url;
                 if (info.IsPlaylist) AudioIsPlaylist = true;
             }
             else
             {
                 VideoInspectedInfo = summary;
+                _lastInspectedVideoTitle = info.Title;
+                _lastInspectedVideoUrl = info.Url;
                 if (info.IsPlaylist) VideoIsPlaylist = true;
             }
             AnnounceAndSetStatus(info.Title);
@@ -684,9 +1332,14 @@ public sealed class MainViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(input)) return;
 
         var url = IsHttpUrl(input) ? input : $"ytsearch1:{input}";
-        EnqueueMediaItem(input, url, string.Empty, "Audio", MediaDownloadKind.Audio,
+        var title = (!string.IsNullOrWhiteSpace(_lastInspectedAudioTitle) &&
+                     string.Equals(_lastInspectedAudioUrl, input, StringComparison.OrdinalIgnoreCase))
+            ? _lastInspectedAudioTitle
+            : input;
+
+        EnqueueMediaItem(title, url, string.Empty, "Audio", MediaDownloadKind.Audio,
             SelectedAudioPreset.Format, SelectedAudioPreset.Quality, AudioIsPlaylist);
-        SelectedTabIndex = 5;
+        SelectedTabIndex = TabIdxDownloads;
     }
 
     private void DownloadFromVideoTab()
@@ -695,18 +1348,23 @@ public sealed class MainViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(input)) return;
 
         var url = IsHttpUrl(input) ? input : $"ytsearch1:{input}";
+        var title = (!string.IsNullOrWhiteSpace(_lastInspectedVideoTitle) &&
+                     string.Equals(_lastInspectedVideoUrl, input, StringComparison.OrdinalIgnoreCase))
+            ? _lastInspectedVideoTitle
+            : input;
+
         if (VideoExtractAudioOnly)
         {
             var preset = SupportedFormatOptions.FindAudioPreset(_settings.DefaultAudioFormat, _settings.DefaultAudioQuality);
-            EnqueueMediaItem($"{input} (Audio)", url, string.Empty, "Video -> Audio", MediaDownloadKind.Audio,
+            EnqueueMediaItem($"{title} (Audio)", url, string.Empty, "Video -> Audio", MediaDownloadKind.Audio,
                 preset.Format, preset.Quality, VideoIsPlaylist);
         }
         else
         {
-            EnqueueMediaItem(input, url, string.Empty, "Video", MediaDownloadKind.Video,
+            EnqueueMediaItem(title, url, string.Empty, "Video", MediaDownloadKind.Video,
                 SelectedVideoFormat.Id, SelectedVideoResolution.Id, VideoIsPlaylist);
         }
-        SelectedTabIndex = 5;
+        SelectedTabIndex = TabIdxDownloads;
     }
 
     private async Task LoadPlaylistAsync()
@@ -758,7 +1416,7 @@ public sealed class MainViewModel : ViewModelBase
                     PlaylistVideoFormat.Id, PlaylistVideoResolution.Id, item.IsPlaylist);
             }
         }
-        SelectedTabIndex = 5;
+        SelectedTabIndex = TabIdxDownloads;
     }
 
     private void DownloadEntirePlaylist()
@@ -772,7 +1430,7 @@ public sealed class MainViewModel : ViewModelBase
             else
                 EnqueueMediaItem($"Playlist ({input})", input, string.Empty, "Playlist", MediaDownloadKind.Video,
                     PlaylistVideoFormat.Id, PlaylistVideoResolution.Id, isPlaylist: true);
-            SelectedTabIndex = 5;
+            SelectedTabIndex = TabIdxDownloads;
             return;
         }
 
@@ -847,7 +1505,7 @@ public sealed class MainViewModel : ViewModelBase
 
         EnqueueMediaItem(SelectedHistoryItem.Title, SelectedHistoryItem.Url, SelectedHistoryItem.Author,
             SelectedHistoryItem.Source, kind, SelectedHistoryItem.Format, SelectedHistoryItem.Quality, false);
-        SelectedTabIndex = 5;
+        SelectedTabIndex = TabIdxDownloads;
     }
 
     private void DeleteSelectedHistoryItem()
@@ -899,11 +1557,14 @@ public sealed class MainViewModel : ViewModelBase
         _settings.MaxConcurrentDownloads = Math.Clamp(SettingsMaxConcurrentDownloads, 1, 5);
         _settings.Language = SettingsSelectedLanguage?.Code ?? "sr-Latn";
         _settings.AutoCheckUpdates = SettingsAutoCheckUpdates;
+        _settings.AutoUpdateYouTubeComponents = SettingsAutoUpdateYouTubeComponents;
         _settings.SaveDownloadHistory = SettingsSaveDownloadHistory;
         _settings.CookiesFilePath = SettingsCookiesFilePath?.Trim() ?? string.Empty;
+        _settings.PlayerVolume = Math.Clamp(PlayerVolume, 0, 100);
 
         _database.SaveSettings(_settings);
         _downloadManager.UpdateConcurrency(_settings.MaxConcurrentDownloads);
+        OnPropertyChanged(nameof(DownloadsSummaryText));
         Loc.CurrentLanguage = _settings.Language;
 
         var defaultAudio = SupportedFormatOptions.FindAudioPreset(_settings.DefaultAudioFormat, _settings.DefaultAudioQuality);
@@ -928,9 +1589,12 @@ public sealed class MainViewModel : ViewModelBase
         _settings = new AppSettings
         {
             DownloadFolder = _paths.DefaultDownloadDirectory,
-            LicenseAccepted = _settings.LicenseAccepted
+            LicenseAccepted = _settings.LicenseAccepted,
+            PlayerVolume = AppSettings.DefaultPlayerVolume,
+            AutoUpdateYouTubeComponents = true
         };
         _database.SaveSettings(_settings);
+        PlayerVolume = AppSettings.DefaultPlayerVolume;
         ApplySettingsToUi();
         AnnounceAndSetStatus(Loc["BtnResetSettings"] + " — OK.");
     }
@@ -946,6 +1610,7 @@ public sealed class MainViewModel : ViewModelBase
         _settingsSelectedLanguage = ResolveLanguageOption(_settings.Language);
         OnPropertyChanged(nameof(SettingsSelectedLanguage));
         SettingsAutoCheckUpdates = _settings.AutoCheckUpdates;
+        SettingsAutoUpdateYouTubeComponents = _settings.AutoUpdateYouTubeComponents;
         SettingsSaveDownloadHistory = _settings.SaveDownloadHistory;
         SettingsCookiesFilePath = _settings.CookiesFilePath;
         Loc.CurrentLanguage = _settingsSelectedLanguage.Code;
@@ -1036,18 +1701,25 @@ public sealed class MainViewModel : ViewModelBase
 
     private async Task UpdateYtDlpAsync()
     {
-        var confirm = MessageBox.Show($"{Loc["BtnUpdateYtDlp"]}?", Loc["AppTitle"], MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (confirm != MessageBoxResult.Yes) return;
-
         IsBusy = true;
         try
         {
-            var (ok, output) = await _ytDlp.UpdateYtDlpAsync();
+            var result = await _ytUpdater.CheckAndUpdateYtDlpAsync(
+                forceUpdate: false,
+                isAutoRecovery: false,
+                onStatus: msg => Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    YtComponentStatusText = msg;
+                    AnnounceAndSetStatus(msg);
+                }));
+
             YtDlpVersion = await _ytDlp.GetVersionAsync();
-            UpdateStatusText = output;
-            AnnounceAndSetStatus($"yt-dlp: {YtDlpVersion}");
-            MessageBox.Show(string.IsNullOrWhiteSpace(output) ? $"yt-dlp: {YtDlpVersion}" : output,
-                "yt-dlp", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            YtComponentStatusText = result.Message;
+            UpdateStatusText = result.Message;
+            AnnounceAndSetStatus(result.Message);
+
+            MessageBox.Show(result.Message, "YouTube komponenta (yt-dlp)",
+                MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
         finally
         {
@@ -1065,6 +1737,16 @@ public sealed class MainViewModel : ViewModelBase
     {
         StatusMessage = message;
         _announcer.Announce(message);
+    }
+
+    public static string FormatPlayerTime(double seconds)
+    {
+        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0)
+            return "00:00";
+        var ts = TimeSpan.FromSeconds(seconds);
+        return ts.TotalHours >= 1
+            ? $"{(int)ts.TotalHours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}"
+            : $"{ts.Minutes:D2}:{ts.Seconds:D2}";
     }
 
     private static bool IsHttpUrl(string value) =>

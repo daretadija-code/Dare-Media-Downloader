@@ -10,6 +10,7 @@ public sealed class DownloadManagerService
 {
     private readonly YtDlpService _ytDlp;
     private readonly DatabaseService _database;
+    private readonly YouTubeComponentUpdaterService? _ytUpdater;
     private readonly Func<AppSettings> _settingsAccessor;
     private readonly Action<string> _announce;
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _activeTokens = new();
@@ -18,17 +19,25 @@ public sealed class DownloadManagerService
 
     public ObservableCollection<DownloadItem> Downloads { get; } = [];
     public event Action? HistoryUpdated;
+    public event Action<string>? YtDlpVersionUpdated;
+    public event Action? CountsChanged;
+
+    public int ActiveCount => Downloads.Count(d => d.Status is DownloadStatus.Downloading or DownloadStatus.Converting);
+    public int QueuedCount => Downloads.Count(d => d.Status == DownloadStatus.Queued);
+    public int CompletedCount => Downloads.Count(d => d.Status == DownloadStatus.Completed);
 
     public DownloadManagerService(
         YtDlpService ytDlp,
         DatabaseService database,
         Func<AppSettings> settingsAccessor,
-        Action<string> announce)
+        Action<string> announce,
+        YouTubeComponentUpdaterService? ytUpdater = null)
     {
         _ytDlp = ytDlp;
         _database = database;
         _settingsAccessor = settingsAccessor;
         _announce = announce;
+        _ytUpdater = ytUpdater;
         _semaphore = new SemaphoreSlim(Math.Clamp(_settingsAccessor().MaxConcurrentDownloads, 1, 5));
     }
 
@@ -40,7 +49,11 @@ public sealed class DownloadManagerService
 
     public DownloadItem Enqueue(DownloadItem item)
     {
-        RunOnUi(() => Downloads.Insert(0, item));
+        RunOnUi(() =>
+        {
+            Downloads.Insert(0, item);
+            CountsChanged?.Invoke();
+        });
         StartItemAsync(item);
         return item;
     }
@@ -53,8 +66,18 @@ public sealed class DownloadManagerService
         {
             cts.Cancel();
         }
-        RunOnUi(() => item.Status = DownloadStatus.Paused);
+        RunOnUi(() =>
+        {
+            item.Status = DownloadStatus.Paused;
+            CountsChanged?.Invoke();
+        });
         _announce($"Preuzimanje pauzirano: {item.Title}");
+    }
+
+    public void PauseAll()
+    {
+        foreach (var d in Downloads.Where(x => x.CanPause).ToList())
+            Pause(d);
     }
 
     public void Resume(DownloadItem item)
@@ -65,9 +88,16 @@ public sealed class DownloadManagerService
         {
             item.ErrorMessage = string.Empty;
             item.Status = DownloadStatus.Queued;
+            CountsChanged?.Invoke();
         });
         _announce($"Nastavljanje preuzimanja: {item.Title}");
         StartItemAsync(item);
+    }
+
+    public void ResumeAll()
+    {
+        foreach (var d in Downloads.Where(x => x.CanResume).ToList())
+            Resume(d);
     }
 
     public void Cancel(DownloadItem item)
@@ -78,7 +108,11 @@ public sealed class DownloadManagerService
         {
             cts.Cancel();
         }
-        RunOnUi(() => item.Status = DownloadStatus.Cancelled);
+        RunOnUi(() =>
+        {
+            item.Status = DownloadStatus.Cancelled;
+            CountsChanged?.Invoke();
+        });
         TryDeletePartialFile(item.OutputPath);
         _announce($"Preuzimanje otkazano: {item.Title}");
     }
@@ -94,9 +128,16 @@ public sealed class DownloadManagerService
             item.Speed = "-";
             item.Eta = "-";
             item.Status = DownloadStatus.Queued;
+            CountsChanged?.Invoke();
         });
         _announce($"Ponovno pokretanje preuzimanja: {item.Title}");
         StartItemAsync(item);
+    }
+
+    public void RetryAllFailed()
+    {
+        foreach (var d in Downloads.Where(x => x.CanRetry).ToList())
+            Retry(d);
     }
 
     public int ClearCompleted()
@@ -110,6 +151,7 @@ public sealed class DownloadManagerService
                 Downloads.Remove(d);
                 removed++;
             }
+            CountsChanged?.Invoke();
         });
         return removed;
     }
@@ -134,7 +176,11 @@ public sealed class DownloadManagerService
 
             try
             {
-                RunOnUi(() => item.Status = DownloadStatus.Downloading);
+                RunOnUi(() =>
+                {
+                    item.Status = DownloadStatus.Downloading;
+                    CountsChanged?.Invoke();
+                });
                 var settings = _settingsAccessor();
 
                 var ok = await _ytDlp.ExecuteDownloadAsync(
@@ -142,6 +188,32 @@ public sealed class DownloadManagerService
                     settings.CookiesFilePath,
                     updated => RunOnUi(() => { /* Properties notify via INotifyPropertyChanged */ }),
                     cts.Token);
+
+                // Automatic self-healing recovery if YouTube download failed due to outdated yt-dlp
+                if (!ok && !cts.IsCancellationRequested &&
+                    settings.AutoUpdateYouTubeComponents &&
+                    _ytUpdater != null &&
+                    YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError(item.ErrorMessage, item.Url))
+                {
+                    _announce("Otkriven je problem sa YouTube komponentom (yt-dlp). Pokrećem bezbedno automatsko ažuriranje...");
+                    var recovery = await _ytUpdater.TryAutoRecoverAsync(_announce, cts.Token);
+                    if (recovery.Success && recovery.Updated && !cts.IsCancellationRequested)
+                    {
+                        YtDlpVersionUpdated?.Invoke(recovery.CurrentVersion);
+                        RunOnUi(() =>
+                        {
+                            item.ErrorMessage = string.Empty;
+                            item.Status = DownloadStatus.Downloading;
+                        });
+                        _announce($"YouTube komponenta ažurirana na {recovery.CurrentVersion}. Ponovo pokrećem preuzimanje: {item.Title}");
+
+                        ok = await _ytDlp.ExecuteDownloadAsync(
+                            item,
+                            settings.CookiesFilePath,
+                            updated => RunOnUi(() => { }),
+                            cts.Token);
+                    }
+                }
 
                 if (cts.IsCancellationRequested)
                 {
@@ -153,6 +225,7 @@ public sealed class DownloadManagerService
                     {
                         RunOnUi(() => item.Status = DownloadStatus.Cancelled);
                     }
+                    RunOnUi(() => CountsChanged?.Invoke());
                     return;
                 }
 
@@ -162,6 +235,7 @@ public sealed class DownloadManagerService
                     {
                         item.Status = DownloadStatus.Completed;
                         item.CompletedAt = DateTime.Now;
+                        CountsChanged?.Invoke();
                     });
 
                     if (settings.SaveDownloadHistory)
@@ -187,7 +261,11 @@ public sealed class DownloadManagerService
                 }
                 else
                 {
-                    RunOnUi(() => item.Status = DownloadStatus.Failed);
+                    RunOnUi(() =>
+                    {
+                        item.Status = DownloadStatus.Failed;
+                        CountsChanged?.Invoke();
+                    });
                     _announce($"Greška pri preuzimanju: {item.Title}. {item.ErrorMessage}");
                 }
             }
@@ -197,6 +275,7 @@ public sealed class DownloadManagerService
                 {
                     item.ErrorMessage = ex.Message;
                     item.Status = DownloadStatus.Failed;
+                    CountsChanged?.Invoke();
                 });
                 _announce($"Greška pri preuzimanju: {item.Title}");
             }

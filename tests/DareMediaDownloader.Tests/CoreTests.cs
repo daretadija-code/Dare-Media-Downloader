@@ -1,5 +1,6 @@
 using DareMediaDownloader.Models;
 using DareMediaDownloader.Services;
+using DareMediaDownloader.ViewModels;
 using DareMediaDownloader.Views;
 using System.IO;
 using Xunit;
@@ -13,7 +14,7 @@ public class CoreTests
     {
         var loc = new LocalizationService();
         var baseDict = loc.GetDictionaryForTesting("en");
-        Assert.True(baseDict.Count >= 100, $"Expected >=100 keys in en.json, found {baseDict.Count}");
+        Assert.True(baseDict.Count >= 190, $"Expected >=190 keys in en.json, found {baseDict.Count}");
 
         foreach (var lang in LocalizationService.SupportedLanguages)
         {
@@ -30,10 +31,12 @@ public class CoreTests
         loc.CurrentLanguage = "sr";
         Assert.Equal("sr-Latn", loc.CurrentLanguage);
         Assert.Equal("1. Početna", loc["TabHome"]);
+        Assert.Equal("7. Plejer", loc["TabPlayer"]);
+        Assert.Equal("8. Omiljeni", loc["TabFavorites"]);
 
         loc.CurrentLanguage = "de";
         Assert.Equal("1. Startseite", loc["TabHome"]);
-        Assert.Equal("9. Updates", loc["TabUpdates"]);
+        Assert.Equal("Updates", loc["TabUpdates"]);
 
         loc.CurrentLanguage = "ru";
         Assert.Equal("1. Главная", loc["TabHome"]);
@@ -46,6 +49,93 @@ public class CoreTests
         Assert.Contains("GNU GENERAL PUBLIC LICENSE", text);
         Assert.Contains("Version 3", text);
         Assert.Contains("GPL-3.0-only", text);
+    }
+
+    [Fact]
+    public void AppSettings_DefaultPlayerVolumeIs50PercentAndPersistsInDatabase()
+    {
+        Assert.Equal(50, AppSettings.DefaultPlayerVolume);
+        Assert.Equal(50, new AppSettings().PlayerVolume);
+
+        var tempDb = Path.Combine(Path.GetTempPath(), $"dmd_vol_{Guid.NewGuid():N}.db");
+        try
+        {
+            var db = new DatabaseService(tempDb);
+
+            // Fresh database must default to 50% (never 75% or 100%)
+            var initial = db.LoadSettings(@"C:\Default");
+            Assert.Equal(50, initial.PlayerVolume);
+            Assert.True(initial.AutoUpdateYouTubeComponents);
+
+            // User changes volume -> persisted across restarts
+            initial.PlayerVolume = 35;
+            initial.AutoUpdateYouTubeComponents = false;
+            db.SaveSettings(initial);
+
+            var reloaded = db.LoadSettings(@"C:\Default");
+            Assert.Equal(35, reloaded.PlayerVolume);
+            Assert.False(reloaded.AutoUpdateYouTubeComponents);
+
+            // Out-of-bounds values are safely clamped
+            reloaded.PlayerVolume = 250;
+            db.SaveSettings(reloaded);
+            Assert.Equal(100, db.LoadSettings(@"C:\Default").PlayerVolume);
+        }
+        finally
+        {
+            if (File.Exists(tempDb))
+            {
+                try { File.Delete(tempDb); } catch { }
+            }
+        }
+    }
+
+    [Fact]
+    public void DatabaseService_FavoritesCrudAndFiltering()
+    {
+        var tempDb = Path.Combine(Path.GetTempPath(), $"dmd_fav_{Guid.NewGuid():N}.db");
+        try
+        {
+            var db = new DatabaseService(tempDb);
+            var id1 = db.AddFavorite(new FavoriteItem
+            {
+                Title = "Toma Zdravković - Kafana je moja sudbina",
+                Author = "Toma Zdravković",
+                Url = "https://www.youtube.com/watch?v=fav001",
+                Source = "YouTube",
+                DurationDisplay = "4:12",
+                ContentType = "Video / Audio"
+            });
+
+            Assert.True(id1 > 0);
+            Assert.True(db.IsFavorite("https://www.youtube.com/watch?v=fav001"));
+            Assert.Single(db.GetFavorites());
+            Assert.Single(db.GetFavorites("Toma"));
+            Assert.Empty(db.GetFavorites("Nepostojece"));
+
+            // Upsert same URL updates rather than duplicating
+            db.AddFavorite(new FavoriteItem
+            {
+                Title = "Toma Zdravković - Kafana je moja sudbina (HD)",
+                Author = "Toma Zdravković",
+                Url = "https://www.youtube.com/watch?v=fav001",
+                Source = "YouTube"
+            });
+            var all = db.GetFavorites();
+            Assert.Single(all);
+            Assert.Contains("(HD)", all[0].Title);
+
+            db.DeleteFavorite(all[0].Id);
+            Assert.Empty(db.GetFavorites());
+            Assert.False(db.IsFavorite("https://www.youtube.com/watch?v=fav001"));
+        }
+        finally
+        {
+            if (File.Exists(tempDb))
+            {
+                try { File.Delete(tempDb); } catch { }
+            }
+        }
     }
 
     [Fact]
@@ -65,9 +155,11 @@ public class CoreTests
                 MaxConcurrentDownloads = 4,
                 Language = "de",
                 AutoCheckUpdates = true,
+                AutoUpdateYouTubeComponents = true,
                 SaveDownloadHistory = true,
                 LicenseAccepted = true,
-                CookiesFilePath = @"C:\cookies.txt"
+                CookiesFilePath = @"C:\cookies.txt",
+                PlayerVolume = 50
             };
 
             db.SaveSettings(settings);
@@ -76,6 +168,7 @@ public class CoreTests
             Assert.Equal(@"C:\Test Downloads With Spaces", loaded.DownloadFolder);
             Assert.Equal("de", loaded.Language);
             Assert.True(loaded.LicenseAccepted);
+            Assert.Equal(50, loaded.PlayerVolume);
 
             var id = db.AddHistoryItem(new HistoryItem
             {
@@ -99,8 +192,8 @@ public class CoreTests
             db.SaveCachedStatsJson("""{"ExeDownloads":12,"PortableZipDownloads":34}""");
             Assert.Contains("34", db.LoadCachedStatsJson());
 
-            db.SaveCachedChangelogJson("""[{"Version":"4.0","Title":"Dare Media Downloader 4.0"}]""");
-            Assert.Contains("4.0", db.LoadCachedChangelogJson());
+            db.SaveCachedChangelogJson("""[{"Version":"4.1","Title":"Dare Media Downloader 4.1"}]""");
+            Assert.Contains("4.1", db.LoadCachedChangelogJson());
         }
         finally
         {
@@ -108,6 +201,51 @@ public class CoreTests
             {
                 try { File.Delete(tempDb); } catch { }
             }
+        }
+    }
+
+    [Fact]
+    public void YouTubeComponentUpdaterService_DetectsOutdatedErrorsComparesVersionsAndReplacesSafely()
+    {
+        // Outdated component error detection
+        Assert.True(YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError("ERROR: HTTP Error 403: Forbidden"));
+        Assert.True(YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError("WARNING: nsig extraction failed: Some formats may be missing"));
+        Assert.True(YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError("ERROR: Unable to extract uploader id"));
+        Assert.True(YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError("ERROR: Sign in to confirm you're not a bot"));
+        Assert.False(YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError("ERROR: Private video. Sign in if you've been granted access", "https://www.youtube.com/watch?v=123"));
+        Assert.False(YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError(""));
+
+        // yt-dlp version comparison
+        Assert.True(YouTubeComponentUpdaterService.CompareYtDlpVersions("2026.03.17", "2026.01.10") > 0);
+        Assert.Equal(0, YouTubeComponentUpdaterService.CompareYtDlpVersions("2026.03.17", "2026.03.17"));
+        Assert.True(YouTubeComponentUpdaterService.CompareYtDlpVersions("2025.12.01", "2026.01.10") < 0);
+
+        // SHA-256 parsing
+        var shaSample = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  yt-dlp.exe\n" +
+                        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  yt-dlp_linux";
+        Assert.Equal("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            YouTubeComponentUpdaterService.ParseSha256ForAsset(shaSample, "yt-dlp.exe"));
+
+        // Safe atomic replace + backup
+        var tempDir = Path.Combine(Path.GetTempPath(), $"dmd_swap_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var target = Path.Combine(tempDir, "yt-dlp.exe");
+            var staging = Path.Combine(tempDir, "yt-dlp.exe.new");
+            var backup = Path.Combine(tempDir, "yt-dlp.exe.bak");
+            File.WriteAllText(target, "old-binary");
+            File.WriteAllText(staging, "new-binary");
+
+            YouTubeComponentUpdaterService.SafeReplaceWithRollback(staging, target, backup);
+
+            Assert.Equal("new-binary", File.ReadAllText(target));
+            Assert.Equal("old-binary", File.ReadAllText(backup));
+            Assert.False(File.Exists(staging));
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, true); } catch { }
         }
     }
 
@@ -164,28 +302,28 @@ public class CoreTests
     }
 
     [Fact]
-    public void UpdateCheckService_HandlesVersion40AndBothSetupAndPortableUpdaters()
+    public void UpdateCheckService_HandlesVersion41AndBothSetupAndPortableUpdaters()
     {
-        Assert.Equal("4.0", UpdateCheckService.CurrentAppVersion);
-        Assert.True(UpdateCheckService.CompareVersions("4.1", "4.0") > 0);
-        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.0", "4.0.0.0"));
+        Assert.Equal("4.1", UpdateCheckService.CurrentAppVersion);
+        Assert.True(UpdateCheckService.CompareVersions("4.2", "4.1") > 0);
+        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.1", "4.1.0.0"));
 
         var sampleJson = """
             {
-              "tag_name": "v4.1",
-              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.1",
-              "body": "Nova verzija 4.1",
-              "published_at": "2026-12-26T10:00:00Z",
+              "tag_name": "v4.2",
+              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.2",
+              "body": "Nova verzija 4.2",
+              "published_at": "2026-12-28T10:00:00Z",
               "assets": [
-                { "name": "Dare Media Downloader 4.1 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
-                { "name": "Dare Media Downloader 4.1 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
+                { "name": "Dare Media Downloader 4.2 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
+                { "name": "Dare Media Downloader 4.2 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
               ]
             }
             """;
 
-        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.0");
+        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.1");
         Assert.True(info.IsUpdateAvailable);
-        Assert.Equal("4.1", info.LatestVersion);
+        Assert.Equal("4.2", info.LatestVersion);
         Assert.Contains("Setup.exe", info.ExeAssetFileName);
         Assert.Contains("Portable.zip", info.PortableZipFileName);
 
@@ -195,12 +333,14 @@ public class CoreTests
     }
 
     [Fact]
-    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion40()
+    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion41()
     {
         var bundled = ChangelogService.GetBundledFallback();
-        Assert.True(bundled.Count >= 2);
-        Assert.Equal("4.0", bundled[0].Version);
+        Assert.True(bundled.Count >= 3);
+        Assert.Equal("4.1", bundled[0].Version);
         Assert.True(bundled[0].IsLatest);
+        Assert.Equal("4.0", bundled[1].Version);
+        Assert.False(bundled[1].IsLatest);
     }
 
     [Fact]
@@ -209,13 +349,13 @@ public class CoreTests
         var sampleJson = """
             [
               {
-                "tag_name": "v4.0",
-                "name": "Dare Media Downloader 4.0",
+                "tag_name": "v4.1",
+                "name": "Dare Media Downloader 4.1",
                 "draft": false,
-                "published_at": "2026-12-25T14:00:00Z",
+                "published_at": "2026-12-25T16:30:00Z",
                 "assets": [
-                  { "name": "Dare Media Downloader 4.0 Setup.exe", "download_count": 25, "size": 250000000 },
-                  { "name": "Dare Media Downloader 4.0 Portable.zip", "download_count": 40, "size": 260000000 },
+                  { "name": "Dare Media Downloader 4.1 Setup.exe", "download_count": 25, "size": 250000000 },
+                  { "name": "Dare Media Downloader 4.1 Portable.zip", "download_count": 40, "size": 260000000 },
                   { "name": "SHA256SUMS.txt", "download_count": 999, "size": 512 }
                 ]
               }
@@ -230,10 +370,19 @@ public class CoreTests
     }
 
     [Fact]
-    public void PortablePathService_HandlesSpacesAndFindsBundledTools()
+    public void PortablePathService_HandlesSpacesAndFindsBundledToolsAndManagedToolsDir()
     {
         var paths = new PortablePathService();
         Assert.True(File.Exists(paths.ResolveYtDlpPath()));
         Assert.True(File.Exists(paths.ResolveFfmpegPath()));
+        Assert.True(PortablePathService.CanWriteToDirectory(paths.ManagedToolsDirectory));
+    }
+
+    [Fact]
+    public void MainViewModel_FormatsPlayerTimeCorrectly()
+    {
+        Assert.Equal("00:00", MainViewModel.FormatPlayerTime(0));
+        Assert.Equal("01:05", MainViewModel.FormatPlayerTime(65));
+        Assert.Equal("01:01:01", MainViewModel.FormatPlayerTime(3661));
     }
 }

@@ -111,12 +111,31 @@ public sealed class ChangelogService
     [
         new ChangelogEntry
         {
+            Version = "4.1",
+            TagName = "v4.1",
+            Title = "Dare Media Downloader 4.1",
+            PublishedAtUtc = new DateTime(2026, 12, 25, 16, 30, 0, DateTimeKind.Utc),
+            ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.1",
+            IsLatest = true,
+            Body = """
+                Novo u verziji 4.1:
+                • Ugrađeni audio i video plejer (kartica 7. Plejer / Ctrl+P) sa podrazumevanom jačinom zvuka 50%, pamćenjem podešene jačine zvuka u bazi, premotavanjem (-10s/+10s), klizačem napretka, reprodukcijom lokalnih datoteka i direktnim strimovanjem iz pretrage, plejlista, omiljenih i istorije.
+                • Automatsko ažuriranje i samooporavak YouTube komponente (yt-dlp): bezbedna atomska zamena uz SHA-256 proveru, test pokretanja (--version), automatski backup/rollback i automatsko prepoznavanje grešaka zastarele komponente uz automatski ponovni pokušaj.
+                • Nova kartica „8. Omiljeni“ (Ctrl+8) za čuvanje, pretragu, reprodukciju i preuzimanje omiljenih sadržaja u lokalnoj SQLite bazi.
+                • Potpuna podrška za miš i tastaturu: pouzdan kontekstni meni (Shift+F10, aplikacioni taster i desni klik miša) u svim listama, dvoklik za reprodukciju i brze prečice za plejer (Ctrl+Space, Ctrl+Up/Down, Ctrl+M).
+                • Prikaz naziva videa i detalja sadržaja pre početka preuzimanja u pretrazi, plejlistama, Audio i Video kartici.
+                • Unapređeno upravljanje istovremenim preuzimanjima sa prikazom broja aktivnih/u redu/završenih preuzimanja i opcijama Pauziraj sve, Nastavi sve i Pokušaj sve ponovo.
+                • Potpuna NVDA, JAWS i Windows Narrator pristupačnost za sve nove funkcije i ažuriranih svih 10 jezika.
+                """
+        },
+        new ChangelogEntry
+        {
             Version = "4.0",
             TagName = "v4.0",
             Title = "Dare Media Downloader 4.0",
             PublishedAtUtc = new DateTime(2026, 12, 25, 14, 0, 0, DateTimeKind.Utc),
             ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.0",
-            IsLatest = true,
+            IsLatest = false,
             Body = """
                 Novo u verziji 4.0:
                 • Dodata zvanična Windows EXE instalacija (Dare Media Downloader 4.0 Setup.exe, Inno Setup) pored Portable ZIP verzije.

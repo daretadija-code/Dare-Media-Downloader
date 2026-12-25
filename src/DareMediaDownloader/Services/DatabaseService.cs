@@ -53,6 +53,18 @@ public sealed class DatabaseService
                     Status TEXT NOT NULL DEFAULT 'Završeno',
                     DownloadedAt TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS Favorites (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Title TEXT NOT NULL,
+                    Author TEXT NOT NULL DEFAULT '',
+                    Url TEXT NOT NULL UNIQUE,
+                    Source TEXT NOT NULL DEFAULT 'YouTube',
+                    DurationDisplay TEXT NOT NULL DEFAULT '-',
+                    ContentType TEXT NOT NULL DEFAULT 'Video / Audio',
+                    IsPlaylist INTEGER NOT NULL DEFAULT 0,
+                    AddedAt TEXT NOT NULL
+                );
                 """;
             cmd.ExecuteNonQuery();
         }
@@ -62,7 +74,9 @@ public sealed class DatabaseService
     {
         var settings = new AppSettings
         {
-            DownloadFolder = defaultDownloadFolder
+            DownloadFolder = defaultDownloadFolder,
+            PlayerVolume = AppSettings.DefaultPlayerVolume,
+            AutoUpdateYouTubeComponents = true
         };
 
         var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -97,6 +111,8 @@ public sealed class DatabaseService
             settings.Language = lang;
         if (dict.TryGetValue(nameof(AppSettings.AutoCheckUpdates), out var autoUpd) && bool.TryParse(autoUpd, out var parsedAutoUpd))
             settings.AutoCheckUpdates = parsedAutoUpd;
+        if (dict.TryGetValue(nameof(AppSettings.AutoUpdateYouTubeComponents), out var autoYt) && bool.TryParse(autoYt, out var parsedAutoYt))
+            settings.AutoUpdateYouTubeComponents = parsedAutoYt;
         if (dict.TryGetValue(nameof(AppSettings.SaveDownloadHistory), out var saveHist) && bool.TryParse(saveHist, out var parsedSaveHist))
             settings.SaveDownloadHistory = parsedSaveHist;
         if (dict.TryGetValue(nameof(AppSettings.LicenseAccepted), out var licAcc) && bool.TryParse(licAcc, out var parsedLicAcc))
@@ -105,6 +121,8 @@ public sealed class DatabaseService
             settings.CookiesFilePath = cookies;
         if (dict.TryGetValue(nameof(AppSettings.UpdateManifestUrl), out var manifestUrl))
             settings.UpdateManifestUrl = manifestUrl;
+        if (dict.TryGetValue(nameof(AppSettings.PlayerVolume), out var volStr) && int.TryParse(volStr, out var parsedVol))
+            settings.PlayerVolume = Math.Clamp(parsedVol, 0, 100);
 
         return settings;
     }
@@ -116,15 +134,17 @@ public sealed class DatabaseService
             [nameof(AppSettings.DownloadFolder)] = settings.DownloadFolder ?? string.Empty,
             [nameof(AppSettings.DefaultAudioFormat)] = settings.DefaultAudioFormat ?? "MP3",
             [nameof(AppSettings.DefaultAudioQuality)] = settings.DefaultAudioQuality ?? "192",
-            [nameof(AppSettings.DefaultVideoFormat)] = settings.DefaultVideoFormat ?? "MP4",
+            [nameof(AppSettings.DefaultVideoFormat)] = settings.DefaultVideoFormat ?? "mp4",
             [nameof(AppSettings.DefaultVideoResolution)] = settings.DefaultVideoResolution ?? "1080p",
             [nameof(AppSettings.MaxConcurrentDownloads)] = Math.Clamp(settings.MaxConcurrentDownloads, 1, 5).ToString(),
-            [nameof(AppSettings.Language)] = settings.Language ?? "sr",
+            [nameof(AppSettings.Language)] = settings.Language ?? "sr-Latn",
             [nameof(AppSettings.AutoCheckUpdates)] = settings.AutoCheckUpdates.ToString(),
+            [nameof(AppSettings.AutoUpdateYouTubeComponents)] = settings.AutoUpdateYouTubeComponents.ToString(),
             [nameof(AppSettings.SaveDownloadHistory)] = settings.SaveDownloadHistory.ToString(),
             [nameof(AppSettings.LicenseAccepted)] = settings.LicenseAccepted.ToString(),
             [nameof(AppSettings.CookiesFilePath)] = settings.CookiesFilePath ?? string.Empty,
-            [nameof(AppSettings.UpdateManifestUrl)] = settings.UpdateManifestUrl ?? string.Empty
+            [nameof(AppSettings.UpdateManifestUrl)] = settings.UpdateManifestUrl ?? string.Empty,
+            [nameof(AppSettings.PlayerVolume)] = Math.Clamp(settings.PlayerVolume, 0, 100).ToString()
         };
 
         lock (_dbLock)
@@ -148,6 +168,149 @@ public sealed class DatabaseService
             }
 
             tx.Commit();
+        }
+    }
+
+    public long AddFavorite(FavoriteItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Url)) return 0;
+
+        lock (_dbLock)
+        {
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
+
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO Favorites (Title, Author, Url, Source, DurationDisplay, ContentType, IsPlaylist, AddedAt)
+                VALUES ($title, $author, $url, $source, $duration, $contentType, $isPlaylist, $addedAt)
+                ON CONFLICT(Url) DO UPDATE SET
+                    Title = excluded.Title,
+                    Author = excluded.Author,
+                    Source = excluded.Source,
+                    DurationDisplay = excluded.DurationDisplay,
+                    ContentType = excluded.ContentType,
+                    IsPlaylist = excluded.IsPlaylist,
+                    AddedAt = excluded.AddedAt;
+                SELECT Id FROM Favorites WHERE Url = $url;
+                """;
+            cmd.Parameters.AddWithValue("$title", string.IsNullOrWhiteSpace(item.Title) ? item.Url : item.Title);
+            cmd.Parameters.AddWithValue("$author", item.Author ?? string.Empty);
+            cmd.Parameters.AddWithValue("$url", item.Url.Trim());
+            cmd.Parameters.AddWithValue("$source", string.IsNullOrWhiteSpace(item.Source) ? "YouTube" : item.Source);
+            cmd.Parameters.AddWithValue("$duration", string.IsNullOrWhiteSpace(item.DurationDisplay) ? "-" : item.DurationDisplay);
+            cmd.Parameters.AddWithValue("$contentType", string.IsNullOrWhiteSpace(item.ContentType) ? "Video / Audio" : item.ContentType);
+            cmd.Parameters.AddWithValue("$isPlaylist", item.IsPlaylist ? 1 : 0);
+            cmd.Parameters.AddWithValue("$addedAt", item.AddedAt.ToString("O"));
+
+            var id = (long)(cmd.ExecuteScalar() ?? 0L);
+            item.Id = id;
+            return id;
+        }
+    }
+
+    public List<FavoriteItem> GetFavorites(string? filter = null)
+    {
+        var list = new List<FavoriteItem>();
+        lock (_dbLock)
+        {
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
+
+            using var cmd = conn.CreateCommand();
+            if (string.IsNullOrWhiteSpace(filter))
+            {
+                cmd.CommandText = """
+                    SELECT Id, Title, Author, Url, Source, DurationDisplay, ContentType, IsPlaylist, AddedAt
+                    FROM Favorites
+                    ORDER BY Id DESC
+                    LIMIT 500;
+                    """;
+            }
+            else
+            {
+                cmd.CommandText = """
+                    SELECT Id, Title, Author, Url, Source, DurationDisplay, ContentType, IsPlaylist, AddedAt
+                    FROM Favorites
+                    WHERE Title LIKE $q OR Author LIKE $q OR Source LIKE $q OR Url LIKE $q
+                    ORDER BY Id DESC
+                    LIMIT 500;
+                    """;
+                cmd.Parameters.AddWithValue("$q", $"%{filter.Trim()}%");
+            }
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                DateTime.TryParse(reader.GetString(8), out var dt);
+                list.Add(new FavoriteItem
+                {
+                    Id = reader.GetInt64(0),
+                    Title = reader.GetString(1),
+                    Author = reader.GetString(2),
+                    Url = reader.GetString(3),
+                    Source = reader.GetString(4),
+                    DurationDisplay = reader.GetString(5),
+                    ContentType = reader.GetString(6),
+                    IsPlaylist = reader.GetInt32(7) != 0,
+                    AddedAt = dt == default ? DateTime.Now : dt
+                });
+            }
+        }
+
+        return list;
+    }
+
+    public bool IsFavorite(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        lock (_dbLock)
+        {
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(1) FROM Favorites WHERE Url = $url;";
+            cmd.Parameters.AddWithValue("$url", url.Trim());
+            return Convert.ToInt64(cmd.ExecuteScalar() ?? 0L) > 0;
+        }
+    }
+
+    public void DeleteFavorite(long id)
+    {
+        lock (_dbLock)
+        {
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM Favorites WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public void DeleteFavoriteByUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return;
+        lock (_dbLock)
+        {
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM Favorites WHERE Url = $url;";
+            cmd.Parameters.AddWithValue("$url", url.Trim());
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public void ClearFavorites()
+    {
+        lock (_dbLock)
+        {
+            using var conn = new SqliteConnection(_connectionString);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM Favorites;";
+            cmd.ExecuteNonQuery();
         }
     }
 

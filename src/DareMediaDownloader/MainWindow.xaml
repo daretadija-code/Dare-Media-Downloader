@@ -5,8 +5,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="{Binding Loc[AppWindowTitle]}"
-        Width="1220" Height="790"
-        MinWidth="960" MinHeight="650"
+        Width="1260" Height="820"
+        MinWidth="980" MinHeight="660"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource AppBgBrush}"
         AutomationProperties.Name="{Binding Loc[AppWindowTitle]}"
@@ -22,10 +22,13 @@
                 <MenuItem Header="{Binding Loc[TabHome]}" Click="MenuGoTab_Click" Tag="0"/>
                 <MenuItem Header="{Binding Loc[TabSearch]}" Click="MenuGoTab_Click" Tag="1"/>
                 <MenuItem Header="{Binding Loc[TabDownloads]}" Click="MenuGoTab_Click" Tag="5"/>
-                <MenuItem Header="{Binding Loc[TabUpdates]}" Click="MenuGoTab_Click" Tag="8"/>
-                <MenuItem Header="{Binding Loc[TabChangelog]}" Click="MenuGoTab_Click" Tag="9"/>
-                <MenuItem Header="{Binding Loc[TabStats]}" Click="MenuGoTab_Click" Tag="10"/>
+                <MenuItem Header="{Binding Loc[TabPlayer]}" Click="MenuGoTab_Click" Tag="6"/>
+                <MenuItem Header="{Binding Loc[TabFavorites]}" Click="MenuGoTab_Click" Tag="7"/>
+                <MenuItem Header="{Binding Loc[TabUpdates]}" Click="MenuGoTab_Click" Tag="10"/>
+                <MenuItem Header="{Binding Loc[TabChangelog]}" Click="MenuGoTab_Click" Tag="11"/>
+                <MenuItem Header="{Binding Loc[TabStats]}" Click="MenuGoTab_Click" Tag="12"/>
                 <Separator/>
+                <MenuItem Header="{Binding Loc[PlayerOpenFile]}" Command="{Binding PlayerOpenFileCommand}"/>
                 <MenuItem Header="{Binding Loc[MenuOpenFolder]}" Command="{Binding OpenDownloadsRootCommand}"/>
                 <MenuItem Header="{Binding Loc[MenuLicense]}" Command="{Binding OpenLicenseWindowCommand}"/>
                 <Separator/>
@@ -38,24 +41,26 @@
                 <MenuItem Header="{Binding Loc[TabVideo]}" Click="MenuGoTab_Click" Tag="3"/>
                 <MenuItem Header="{Binding Loc[TabPlaylists]}" Click="MenuGoTab_Click" Tag="4"/>
                 <MenuItem Header="{Binding Loc[TabDownloads]}" Click="MenuGoTab_Click" Tag="5"/>
-                <MenuItem Header="{Binding Loc[TabHistory]}" Click="MenuGoTab_Click" Tag="6"/>
-                <MenuItem Header="{Binding Loc[TabSettings]}" Click="MenuGoTab_Click" Tag="7"/>
-                <MenuItem Header="{Binding Loc[TabUpdates]}" Click="MenuGoTab_Click" Tag="8"/>
-                <MenuItem Header="{Binding Loc[TabChangelog]}" Click="MenuGoTab_Click" Tag="9"/>
-                <MenuItem Header="{Binding Loc[TabStats]}" Click="MenuGoTab_Click" Tag="10"/>
-                <MenuItem Header="{Binding Loc[TabHelp]}" Click="MenuGoTab_Click" Tag="11"/>
+                <MenuItem Header="{Binding Loc[TabPlayer]}" Click="MenuGoTab_Click" Tag="6"/>
+                <MenuItem Header="{Binding Loc[TabFavorites]}" Click="MenuGoTab_Click" Tag="7"/>
+                <MenuItem Header="{Binding Loc[TabHistory]}" Click="MenuGoTab_Click" Tag="8"/>
+                <MenuItem Header="{Binding Loc[TabSettings]}" Click="MenuGoTab_Click" Tag="9"/>
+                <MenuItem Header="{Binding Loc[TabUpdates]}" Click="MenuGoTab_Click" Tag="10"/>
+                <MenuItem Header="{Binding Loc[TabChangelog]}" Click="MenuGoTab_Click" Tag="11"/>
+                <MenuItem Header="{Binding Loc[TabStats]}" Click="MenuGoTab_Click" Tag="12"/>
+                <MenuItem Header="{Binding Loc[TabHelp]}" Click="MenuGoTab_Click" Tag="13"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[MenuTools]}">
                 <MenuItem Header="{Binding Loc[MenuCheckUpdates]}" Command="{Binding CheckAppUpdatesCommand}"/>
                 <MenuItem Header="{Binding Loc[MenuUpdateYtDlp]}" Command="{Binding UpdateYtDlpCommand}"/>
                 <MenuItem Header="{Binding Loc[MenuRefreshStats]}" Command="{Binding RefreshStatsCommand}"/>
                 <Separator/>
-                <MenuItem Header="{Binding Loc[TabSettings]}" Click="MenuGoTab_Click" Tag="7"/>
+                <MenuItem Header="{Binding Loc[TabSettings]}" Click="MenuGoTab_Click" Tag="9"/>
             </MenuItem>
             <MenuItem Header="{Binding Loc[MenuHelp]}">
-                <MenuItem Header="{Binding Loc[TabHelp]}" Click="MenuGoTab_Click" Tag="11"/>
-                <MenuItem Header="{Binding Loc[TabChangelog]}" Click="MenuGoTab_Click" Tag="9"/>
-                <MenuItem Header="{Binding Loc[TabStats]}" Click="MenuGoTab_Click" Tag="10"/>
+                <MenuItem Header="{Binding Loc[TabHelp]}" Click="MenuGoTab_Click" Tag="13"/>
+                <MenuItem Header="{Binding Loc[TabChangelog]}" Click="MenuGoTab_Click" Tag="11"/>
+                <MenuItem Header="{Binding Loc[TabStats]}" Click="MenuGoTab_Click" Tag="12"/>
                 <MenuItem Header="{Binding Loc[MenuLicense]}" Command="{Binding OpenLicenseWindowCommand}"/>
                 <MenuItem Header="{Binding Loc[MenuOpenRepo]}" Command="{Binding OpenGitHubRepoCommand}"/>
             </MenuItem>
@@ -75,6 +80,8 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="{Binding Loc[BtnQuickSearch]}" Click="FocusSearchButton_Click" Style="{StaticResource AccentButtonStyle}"
                             AutomationProperties.Name="{Binding Loc[BtnQuickSearch]}"/>
+                    <Button Content="{Binding Loc[BtnQuickPlayer]}" Click="OpenPlayerButton_Click"
+                            AutomationProperties.Name="{Binding Loc[BtnQuickPlayer]}"/>
                     <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenDownloadsRootCommand}"
                             AutomationProperties.Name="{Binding Loc[BtnOpenFolder]}"/>
                 </StackPanel>
@@ -91,11 +98,11 @@
                            AutomationProperties.LiveSetting="Polite"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0} | v4.0'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0} | v4.1'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
             </StatusBarItem>
         </StatusBar>
 
-        <!-- Main 12-Tab Accessible Interface (100% localized) -->
+        <!-- Main 14-Tab Accessible Interface (100% localized) -->
         <TabControl x:Name="MainTabControl"
                     SelectedIndex="{Binding SelectedTabIndex}"
                     Margin="12"
@@ -103,10 +110,10 @@
                     BorderBrush="{StaticResource BorderBrushLight}"
                     AutomationProperties.Name="{Binding Loc[MenuTabs]}">
 
-            <!-- TAB 1: HOME -->
+            <!-- TAB 1: HOME (0) -->
             <TabItem Header="{Binding Loc[TabHome]}" AutomationProperties.Name="{Binding Loc[TabHome]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
-                    <StackPanel MaxWidth="940">
+                    <StackPanel MaxWidth="960">
                         <TextBlock Text="{Binding Loc[HomeWelcome]}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
                         <TextBlock Text="{Binding Loc[HomeDesc]}" FontSize="13.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,18" TextWrapping="Wrap"/>
 
@@ -121,11 +128,12 @@
                                     <Button Content="{Binding Loc[BtnSearchContent]}" Command="{Binding QuickSearchCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
                                     <Button Content="{Binding Loc[BtnDownloadAudio]}" Command="{Binding QuickDownloadAudioCommand}" Style="{StaticResource AccentButtonStyle}"/>
                                     <Button Content="{Binding Loc[BtnDownloadVideo]}" Command="{Binding QuickDownloadVideoCommand}"/>
+                                    <Button Content="{Binding Loc[PlayerOpenFile]}" Command="{Binding PlayerOpenFileCommand}"/>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
 
-                        <UniformGrid Columns="3" Margin="0,0,0,16">
+                        <UniformGrid Columns="4" Margin="0,0,0,16">
                             <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,8,0">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Loc[HomeActiveDownloads]}" FontWeight="SemiBold" Foreground="#1E3A8A"/>
@@ -134,8 +142,14 @@
                             </Border>
                             <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="14" Margin="4,0,4,0">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Loc[HomeTotalHistory]}" FontWeight="SemiBold" Foreground="#065F46"/>
-                                    <TextBlock Text="{Binding HistoryItems.Count}" FontSize="24" FontWeight="Bold" Foreground="#047857" Margin="0,4,0,0"/>
+                                    <TextBlock Text="{Binding Loc[HomeTotalFavorites]}" FontWeight="SemiBold" Foreground="#065F46"/>
+                                    <TextBlock Text="{Binding Favorites.Count}" FontSize="24" FontWeight="Bold" Foreground="#047857" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#FEF3C7" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="14" Margin="4,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Loc[HomeTotalHistory]}" FontWeight="SemiBold" Foreground="#92400E"/>
+                                    <TextBlock Text="{Binding HistoryItems.Count}" FontSize="24" FontWeight="Bold" Foreground="#B45309" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Border>
                             <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14" Margin="8,0,0,0">
@@ -157,10 +171,11 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 2: SEARCH -->
+            <!-- TAB 2: SEARCH (1) -->
             <TabItem Header="{Binding Loc[TabSearch]}" AutomationProperties.Name="{Binding Loc[TabSearch]}">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
@@ -197,7 +212,7 @@
                                 Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Bottom" MinWidth="110"/>
                     </Grid>
 
-                    <WrapPanel Grid.Row="1" Margin="0,0,0,10" VerticalAlignment="Center">
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,8" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Loc[LabelAudioFormat]}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,6,0"/>
                         <ComboBox ItemsSource="{Binding AudioPresets}" SelectedItem="{Binding SearchAudioPreset}" Width="210" Margin="0,0,14,0"
                                   AutomationProperties.Name="{Binding Loc[LabelAudioFormat]}"/>
@@ -209,12 +224,25 @@
                                   AutomationProperties.Name="{Binding Loc[VideoResolutionLabel]}"/>
                     </WrapPanel>
 
-                    <ListView x:Name="SearchResultsList" Grid.Row="2" ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedSearchResult}"
-                              KeyDown="SelectableList_KeyDown" AutomationProperties.Name="{Binding Loc[TabSearch]}">
+                    <!-- Content Info Preview Bar before downloading -->
+                    <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding SelectedSearchPreviewText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.Name="{Binding SelectedSearchPreviewText}"/>
+                    </Border>
+
+                    <ListView x:Name="SearchResultsList" Grid.Row="3" ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedSearchResult}"
+                              KeyDown="SelectableList_KeyDown"
+                              PreviewKeyDown="AccessibleListView_PreviewKeyDown"
+                              PreviewMouseRightButtonDown="AccessibleListView_PreviewMouseRightButtonDown"
+                              MouseDoubleClick="SearchResultsList_MouseDoubleClick"
+                              AutomationProperties.Name="{Binding Loc[TabSearch]}">
                         <ListView.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="{Binding Loc[CtxDownloadAudio]}" Command="{Binding DownloadSearchAudioCommand}"/>
                                 <MenuItem Header="{Binding Loc[CtxDownloadVideo]}" Command="{Binding DownloadSearchVideoCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlaySearchItemCommand}"/>
+                                <MenuItem Header="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddSearchToFavoritesCommand}"/>
                                 <Separator/>
                                 <MenuItem Header="{Binding Loc[CtxAddToQueueAudio]}" Command="{Binding QueueSearchAudioCommand}"/>
                                 <MenuItem Header="{Binding Loc[CtxAddToQueueVideo]}" Command="{Binding QueueSearchVideoCommand}"/>
@@ -255,9 +283,11 @@
                         </ListView.ItemTemplate>
                     </ListView>
 
-                    <WrapPanel Grid.Row="3" Margin="0,10,0,0">
+                    <WrapPanel Grid.Row="4" Margin="0,10,0,0">
                         <Button Content="{Binding Loc[BtnDownloadSelectedAudio]}" Command="{Binding DownloadSearchAudioCommand}" Style="{StaticResource AccentButtonStyle}"/>
                         <Button Content="{Binding Loc[BtnDownloadSelectedVideo]}" Command="{Binding DownloadSearchVideoCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlaySearchItemCommand}"/>
+                        <Button Content="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddSearchToFavoritesCommand}"/>
                         <Button Content="{Binding Loc[BtnOpenPlaylist]}" Command="{Binding OpenSearchItemAsPlaylistCommand}"/>
                         <Button Content="{Binding Loc[CtxCopyLink]}" Command="{Binding CopySearchLinkCommand}"/>
                         <Button Content="{Binding Loc[CtxShowInfo]}" Command="{Binding ShowSearchInfoCommand}"/>
@@ -267,7 +297,7 @@
                 </Grid>
             </TabItem>
 
-            <!-- TAB 3: AUDIO -->
+            <!-- TAB 3: AUDIO (2) -->
             <TabItem Header="{Binding Loc[TabAudio]}" AutomationProperties.Name="{Binding Loc[TabAudio]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
                     <StackPanel MaxWidth="860">
@@ -292,7 +322,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 4: VIDEO -->
+            <!-- TAB 4: VIDEO (3) -->
             <TabItem Header="{Binding Loc[TabVideo]}" AutomationProperties.Name="{Binding Loc[TabVideo]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
                     <StackPanel MaxWidth="860">
@@ -330,7 +360,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 5: PLAYLISTS -->
+            <!-- TAB 5: PLAYLISTS (4) -->
             <TabItem Header="{Binding Loc[TabPlaylists]}" AutomationProperties.Name="{Binding Loc[TabPlaylists]}">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
@@ -361,14 +391,23 @@
                         <ComboBox ItemsSource="{Binding VideoResolutions}" SelectedItem="{Binding PlaylistVideoResolution}" Width="155"/>
                     </WrapPanel>
 
-                    <TextBlock Grid.Row="2" Text="{Binding PlaylistStatusInfo}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8"/>
+                    <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding SelectedPlaylistPreviewText}" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                    </Border>
 
-                    <ListView Grid.Row="3" ItemsSource="{Binding PlaylistItems}" SelectedItem="{Binding SelectedPlaylistItem}" KeyDown="SelectableList_KeyDown"
+                    <ListView Grid.Row="3" ItemsSource="{Binding PlaylistItems}" SelectedItem="{Binding SelectedPlaylistItem}"
+                              KeyDown="SelectableList_KeyDown"
+                              PreviewKeyDown="AccessibleListView_PreviewKeyDown"
+                              PreviewMouseRightButtonDown="AccessibleListView_PreviewMouseRightButtonDown"
+                              MouseDoubleClick="PlaylistItemsList_MouseDoubleClick"
                               AutomationProperties.Name="{Binding Loc[TabPlaylists]}">
                         <ListView.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="{Binding Loc[BtnDownloadSelectedItems]}" Command="{Binding DownloadSelectedPlaylistCommand}"/>
                                 <MenuItem Header="{Binding Loc[BtnDownloadEntirePlaylist]}" Command="{Binding DownloadEntirePlaylistCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayPlaylistItemCommand}"/>
+                                <MenuItem Header="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddPlaylistToFavoritesCommand}"/>
                                 <Separator/>
                                 <MenuItem Header="{Binding Loc[CtxCopyLink]}" Command="{Binding CopyPlaylistLinkCommand}"/>
                                 <MenuItem Header="{Binding Loc[CtxShowInfo]}" Command="{Binding ShowPlaylistInfoCommand}"/>
@@ -398,6 +437,8 @@
                     <WrapPanel Grid.Row="4" Margin="0,10,0,0">
                         <Button Content="{Binding Loc[BtnDownloadEntirePlaylist]}" Command="{Binding DownloadEntirePlaylistCommand}" Style="{StaticResource AccentButtonStyle}"/>
                         <Button Content="{Binding Loc[BtnDownloadSelectedItems]}" Command="{Binding DownloadSelectedPlaylistCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayPlaylistItemCommand}"/>
+                        <Button Content="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddPlaylistToFavoritesCommand}"/>
                         <Button Content="{Binding Loc[CtxCopyLink]}" Command="{Binding CopyPlaylistLinkCommand}"/>
                         <Button Content="{Binding Loc[BtnSelectAll]}" Command="{Binding SelectAllPlaylistCommand}"/>
                         <Button Content="{Binding Loc[BtnClearSelection]}" Command="{Binding ClearPlaylistSelectionCommand}"/>
@@ -405,20 +446,28 @@
                 </Grid>
             </TabItem>
 
-            <!-- TAB 6: DOWNLOADS -->
+            <!-- TAB 6: DOWNLOADS (5) -->
             <TabItem Header="{Binding Loc[TabDownloads]}" AutomationProperties.Name="{Binding Loc[TabDownloads]}">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="{Binding Loc[DownloadsTitle]}" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <TextBlock Grid.Row="0" Text="{Binding Loc[DownloadsTitle]}" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+                    <TextBlock Grid.Row="1" Text="{Binding DownloadsSummaryText}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"/>
 
-                    <ListView Grid.Row="1" ItemsSource="{Binding Downloads}" SelectedItem="{Binding SelectedDownload}" AutomationProperties.Name="{Binding Loc[TabDownloads]}">
+                    <ListView Grid.Row="2" ItemsSource="{Binding Downloads}" SelectedItem="{Binding SelectedDownload}"
+                              PreviewKeyDown="AccessibleListView_PreviewKeyDown"
+                              PreviewMouseRightButtonDown="AccessibleListView_PreviewMouseRightButtonDown"
+                              MouseDoubleClick="DownloadsList_MouseDoubleClick"
+                              AutomationProperties.Name="{Binding Loc[TabDownloads]}">
                         <ListView.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Header="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayDownloadItemCommand}"/>
+                                <Separator/>
                                 <MenuItem Header="{Binding Loc[BtnPause]}" Command="{Binding PauseDownloadCommand}"/>
                                 <MenuItem Header="{Binding Loc[BtnResume]}" Command="{Binding ResumeDownloadCommand}"/>
                                 <MenuItem Header="{Binding Loc[BtnRetry]}" Command="{Binding RetryDownloadCommand}"/>
@@ -438,7 +487,7 @@
                             <GridView>
                                 <GridViewColumn Header="{Binding Loc[ColTitle]}" Width="270" DisplayMemberBinding="{Binding Title}"/>
                                 <GridViewColumn Header="{Binding Loc[ColFormat]}" Width="130" DisplayMemberBinding="{Binding FormatSummary}"/>
-                                <GridViewColumn Header="{Binding Loc[ColStatus]}" Width="120" DisplayMemberBinding="{Binding StatusDisplay}"/>
+                                <GridViewColumn Header="{Binding Loc[ColStatus]}" Width="125" DisplayMemberBinding="{Binding StatusDisplay}"/>
                                 <GridViewColumn Header="{Binding Loc[ColProgress]}" Width="125">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
@@ -458,18 +507,193 @@
                         </ListView.View>
                     </ListView>
 
-                    <WrapPanel Grid.Row="2" Margin="0,10,0,0">
+                    <WrapPanel Grid.Row="3" Margin="0,10,0,0">
+                        <Button Content="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayDownloadItemCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
                         <Button Content="{Binding Loc[BtnPause]}" Command="{Binding PauseDownloadCommand}"/>
                         <Button Content="{Binding Loc[BtnResume]}" Command="{Binding ResumeDownloadCommand}" Style="{StaticResource AccentButtonStyle}"/>
                         <Button Content="{Binding Loc[BtnCancel]}" Command="{Binding CancelDownloadCommand}" Style="{StaticResource DangerButtonStyle}"/>
                         <Button Content="{Binding Loc[BtnRetry]}" Command="{Binding RetryDownloadCommand}"/>
-                        <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenDownloadFolderCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[BtnPauseAll]}" Command="{Binding PauseAllDownloadsCommand}"/>
+                        <Button Content="{Binding Loc[BtnResumeAll]}" Command="{Binding ResumeAllDownloadsCommand}"/>
+                        <Button Content="{Binding Loc[BtnRetryAll]}" Command="{Binding RetryAllFailedDownloadsCommand}"/>
+                        <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenDownloadFolderCommand}"/>
                         <Button Content="{Binding Loc[BtnClearCompleted]}" Command="{Binding ClearCompletedDownloadsCommand}"/>
                     </WrapPanel>
                 </Grid>
             </TabItem>
 
-            <!-- TAB 7: HISTORY -->
+            <!-- TAB 7: BUILT-IN MEDIA PLAYER (6) -->
+            <TabItem Header="{Binding Loc[TabPlayer]}" AutomationProperties.Name="{Binding Loc[TabPlayer]}">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Track Info Header -->
+                    <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,12">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="{Binding Loc[PlayerOpenFile]}" Command="{Binding PlayerOpenFileCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                                <Button Content="{Binding Loc[CtxAddToFavorites]}" Command="{Binding PlayerAddCurrentToFavoritesCommand}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{Binding PlayerCurrentTitle}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"
+                                           AutomationProperties.Name="{Binding PlayerCurrentTitle}"/>
+                                <TextBlock Text="{Binding PlayerStatusText}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Video / Audio Visualization Surface -->
+                    <Border Grid.Row="1" Background="#0F172A" CornerRadius="6" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" MinHeight="220">
+                        <Grid>
+                            <MediaElement x:Name="BuiltInMediaPlayer"
+                                          LoadedBehavior="Manual"
+                                          UnloadedBehavior="Manual"
+                                          Stretch="Uniform"
+                                          MediaOpened="BuiltInMediaPlayer_MediaOpened"
+                                          MediaEnded="BuiltInMediaPlayer_MediaEnded"
+                                          MediaFailed="BuiltInMediaPlayer_MediaFailed"
+                                          AutomationProperties.Name="{Binding Loc[TabPlayer]}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Seek Bar & Time -->
+                    <Grid Grid.Row="2" Margin="0,12,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="PlayerSeekSlider"
+                                Grid.Column="0"
+                                Minimum="0"
+                                Maximum="{Binding PlayerDurationSeconds}"
+                                Value="{Binding PlayerPositionSeconds, Mode=TwoWay}"
+                                SmallChange="5"
+                                LargeChange="15"
+                                VerticalAlignment="Center"
+                                PreviewMouseDown="PlayerSeekSlider_PreviewMouseDown"
+                                PreviewMouseUp="PlayerSeekSlider_PreviewMouseUp"
+                                KeyUp="PlayerSeekSlider_KeyUp"
+                                AutomationProperties.Name="{Binding Loc[PlayerSeekLabel]}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding PlayerTimeDisplay}" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" Margin="12,0,0,0"
+                                   AutomationProperties.Name="{Binding PlayerTimeDisplay}"/>
+                    </Grid>
+
+                    <!-- Transport & Volume Controls (Default 50%, persisted) -->
+                    <Grid Grid.Row="3" Margin="0,4,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                            <Button Content="{Binding PlayerPlayPauseLabel}" Command="{Binding PlayerPlayPauseCommand}" Style="{StaticResource AccentButtonStyle}" MinWidth="110"
+                                    AutomationProperties.Name="{Binding PlayerPlayPauseLabel}"/>
+                            <Button Content="{Binding Loc[PlayerStop]}" Command="{Binding PlayerStopCommand}" MinWidth="85"
+                                    AutomationProperties.Name="{Binding Loc[PlayerStop]}"/>
+                            <Button Content="{Binding Loc[PlayerRewind]}" Command="{Binding PlayerRewindCommand}"
+                                    AutomationProperties.Name="{Binding Loc[PlayerRewind]}"/>
+                            <Button Content="{Binding Loc[PlayerForward]}" Command="{Binding PlayerForwardCommand}"
+                                    AutomationProperties.Name="{Binding Loc[PlayerForward]}"/>
+                        </WrapPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="{Binding PlayerMuteLabel}" Command="{Binding PlayerToggleMuteCommand}"
+                                    AutomationProperties.Name="{Binding PlayerMuteLabel}"/>
+                            <Button Content="-5%" Command="{Binding PlayerVolumeDownCommand}" MinWidth="46"
+                                    AutomationProperties.Name="{Binding Loc[PlayerVolumeDown]}"/>
+                            <Label Target="{Binding ElementName=PlayerVolumeSlider}" Content="{Binding Loc[PlayerVolumeLabel]}" VerticalAlignment="Center" Margin="4,0,6,0"/>
+                            <Slider x:Name="PlayerVolumeSlider"
+                                    Minimum="0" Maximum="100"
+                                    Value="{Binding PlayerVolume, Mode=TwoWay}"
+                                    TickFrequency="5" IsSnapToTickEnabled="False"
+                                    SmallChange="5" LargeChange="10"
+                                    Width="160" VerticalAlignment="Center"
+                                    AutomationProperties.Name="{Binding Loc[PlayerVolumeLabel]}"/>
+                            <TextBlock Text="{Binding PlayerVolumeDisplay}" FontWeight="Bold" FontSize="13.5" Width="46" TextAlignment="Right" VerticalAlignment="Center" Margin="6,0,6,0"/>
+                            <Button Content="+5%" Command="{Binding PlayerVolumeUpCommand}" MinWidth="46" Margin="0"
+                                    AutomationProperties.Name="{Binding Loc[PlayerVolumeUp]}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Grid.Row="4" Text="{Binding Loc[PlayerShortcutsHint]}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 8: FAVORITES (7) -->
+            <TabItem Header="{Binding Loc[TabFavorites]}" AutomationProperties.Name="{Binding Loc[TabFavorites]}">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                            <Label Target="{Binding ElementName=FavoritesFilterBox}" Content="{Binding Loc[FavoritesFilterLabel]}"/>
+                            <TextBox x:Name="FavoritesFilterBox" Text="{Binding FavoritesFilter, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="{Binding Loc[BtnRefresh]}" Command="{Binding RefreshFavoritesCommand}" VerticalAlignment="Bottom"/>
+                    </Grid>
+
+                    <ListView Grid.Row="1" ItemsSource="{Binding Favorites}" SelectedItem="{Binding SelectedFavoriteItem}"
+                              PreviewKeyDown="AccessibleListView_PreviewKeyDown"
+                              PreviewMouseRightButtonDown="AccessibleListView_PreviewMouseRightButtonDown"
+                              MouseDoubleClick="FavoritesList_MouseDoubleClick"
+                              AutomationProperties.Name="{Binding Loc[TabFavorites]}">
+                        <ListView.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayFavoriteItemCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="{Binding Loc[CtxDownloadAudio]}" Command="{Binding DownloadFavoriteAudioCommand}"/>
+                                <MenuItem Header="{Binding Loc[CtxDownloadVideo]}" Command="{Binding DownloadFavoriteVideoCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="{Binding Loc[CtxCopyLink]}" Command="{Binding CopyFavoriteLinkCommand}"/>
+                                <MenuItem Header="{Binding Loc[CtxShowInfo]}" Command="{Binding ShowFavoriteInfoCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="{Binding Loc[BtnRemoveFavorite]}" Command="{Binding RemoveFavoriteCommand}"/>
+                            </ContextMenu>
+                        </ListView.ContextMenu>
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="{Binding Loc[ColTitle]}" Width="300" DisplayMemberBinding="{Binding Title}"/>
+                                <GridViewColumn Header="{Binding Loc[ColAuthor]}" Width="170" DisplayMemberBinding="{Binding Author}"/>
+                                <GridViewColumn Header="{Binding Loc[ColDuration]}" Width="85" DisplayMemberBinding="{Binding DurationDisplay}"/>
+                                <GridViewColumn Header="{Binding Loc[ColKind]}" Width="105" DisplayMemberBinding="{Binding ContentType}"/>
+                                <GridViewColumn Header="{Binding Loc[ColDate]}" Width="135" DisplayMemberBinding="{Binding AddedAtDisplay}"/>
+                                <GridViewColumn Header="URL" Width="280" DisplayMemberBinding="{Binding Url}"/>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+
+                    <WrapPanel Grid.Row="2" Margin="0,10,0,0">
+                        <Button Content="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayFavoriteItemCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[CtxDownloadAudio]}" Command="{Binding DownloadFavoriteAudioCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                        <Button Content="{Binding Loc[CtxDownloadVideo]}" Command="{Binding DownloadFavoriteVideoCommand}"/>
+                        <Button Content="{Binding Loc[CtxCopyLink]}" Command="{Binding CopyFavoriteLinkCommand}"/>
+                        <Button Content="{Binding Loc[BtnRemoveFavorite]}" Command="{Binding RemoveFavoriteCommand}"/>
+                        <Button Content="{Binding Loc[BtnClearFavorites]}" Command="{Binding ClearFavoritesCommand}" Style="{StaticResource DangerButtonStyle}"/>
+                    </WrapPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 9: HISTORY (8) -->
             <TabItem Header="{Binding Loc[TabHistory]}" AutomationProperties.Name="{Binding Loc[TabHistory]}">
                 <Grid Margin="14">
                     <Grid.RowDefinitions>
@@ -490,9 +714,16 @@
                         <Button Grid.Column="1" Content="{Binding Loc[BtnRefresh]}" Command="{Binding RefreshHistoryCommand}" VerticalAlignment="Bottom"/>
                     </Grid>
 
-                    <ListView Grid.Row="1" ItemsSource="{Binding HistoryItems}" SelectedItem="{Binding SelectedHistoryItem}" AutomationProperties.Name="{Binding Loc[TabHistory]}">
+                    <ListView Grid.Row="1" ItemsSource="{Binding HistoryItems}" SelectedItem="{Binding SelectedHistoryItem}"
+                              PreviewKeyDown="AccessibleListView_PreviewKeyDown"
+                              PreviewMouseRightButtonDown="AccessibleListView_PreviewMouseRightButtonDown"
+                              MouseDoubleClick="HistoryList_MouseDoubleClick"
+                              AutomationProperties.Name="{Binding Loc[TabHistory]}">
                         <ListView.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Header="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayHistoryItemCommand}"/>
+                                <MenuItem Header="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddHistoryToFavoritesCommand}"/>
+                                <Separator/>
                                 <MenuItem Header="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenHistoryFolderCommand}"/>
                                 <MenuItem Header="{Binding Loc[BtnRedownload]}" Command="{Binding RedownloadHistoryCommand}"/>
                                 <Separator/>
@@ -518,7 +749,9 @@
                     </ListView>
 
                     <WrapPanel Grid.Row="2" Margin="0,10,0,0">
-                        <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenHistoryFolderCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[CtxPlayInPlayer]}" Command="{Binding PlayHistoryItemCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <Button Content="{Binding Loc[CtxAddToFavorites]}" Command="{Binding AddHistoryToFavoritesCommand}"/>
+                        <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenHistoryFolderCommand}"/>
                         <Button Content="{Binding Loc[BtnRedownload]}" Command="{Binding RedownloadHistoryCommand}" Style="{StaticResource AccentButtonStyle}"/>
                         <Button Content="{Binding Loc[BtnDeleteItem]}" Command="{Binding DeleteHistoryItemCommand}"/>
                         <Button Content="{Binding Loc[BtnClearHistory]}" Command="{Binding ClearHistoryCommand}" Style="{StaticResource DangerButtonStyle}"/>
@@ -526,10 +759,10 @@
                 </Grid>
             </TabItem>
 
-            <!-- TAB 8: SETTINGS -->
+            <!-- TAB 10: SETTINGS (9) -->
             <TabItem Header="{Binding Loc[TabSettings]}" AutomationProperties.Name="{Binding Loc[TabSettings]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
-                    <StackPanel MaxWidth="840">
+                    <StackPanel MaxWidth="860">
                         <TextBlock Text="{Binding Loc[SettingsTitle]}" FontSize="19" FontWeight="Bold" Margin="0,0,0,12"/>
 
                         <Label Target="{Binding ElementName=SettingsFolderBox}" Content="{Binding Loc[SettingsFolderLabel]}"/>
@@ -576,6 +809,19 @@
                             </StackPanel>
                         </UniformGrid>
 
+                        <!-- Player Volume setting (default 50%, persisted) -->
+                        <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <Label Target="{Binding ElementName=SettingsVolumeSlider}" Content="{Binding Loc[SettingsPlayerVolumeLabel]}"/>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding PlayerVolumeDisplay}" FontWeight="Bold" FontSize="14" Width="50" TextAlignment="Right" VerticalAlignment="Center"/>
+                                    <Slider x:Name="SettingsVolumeSlider" Minimum="0" Maximum="100" Value="{Binding PlayerVolume, Mode=TwoWay}"
+                                            SmallChange="5" LargeChange="10" VerticalAlignment="Center"
+                                            AutomationProperties.Name="{Binding Loc[SettingsPlayerVolumeLabel]}"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
                         <Label Target="{Binding ElementName=SettingsCookiesBox}" Content="{Binding Loc[SettingsCookiesLabel]}"/>
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
@@ -586,10 +832,12 @@
                             <Button Grid.Column="1" Content="{Binding Loc[BtnBrowseFile]}" Command="{Binding BrowseCookiesFileCommand}" Margin="0"/>
                         </Grid>
 
-                        <CheckBox Content="{Binding Loc[SettingsAutoUpdateCheck]}" IsChecked="{Binding SettingsAutoCheckUpdates}" Margin="0,4,0,8" FontSize="13.5"/>
+                        <CheckBox Content="{Binding Loc[SettingsAutoUpdateYtCheck]}" IsChecked="{Binding SettingsAutoUpdateYouTubeComponents}" Margin="0,4,0,8" FontSize="13.5"/>
+                        <CheckBox Content="{Binding Loc[SettingsAutoUpdateCheck]}" IsChecked="{Binding SettingsAutoCheckUpdates}" Margin="0,0,0,8" FontSize="13.5"/>
                         <CheckBox Content="{Binding Loc[SettingsSaveHistoryCheck]}" IsChecked="{Binding SettingsSaveDownloadHistory}" Margin="0,0,0,14" FontSize="13.5"/>
 
-                        <TextBlock Text="{Binding DataStorageInfo}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,14"/>
+                        <TextBlock Text="{Binding YtComponentStatusText}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0D7A70" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding DataStorageInfo}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,14" TextWrapping="Wrap"/>
 
                         <WrapPanel>
                             <Button Content="{Binding Loc[BtnSaveSettings]}" Command="{Binding SaveSettingsCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
@@ -600,7 +848,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 9: UPDATES (Modeled after Dare World Radio) -->
+            <!-- TAB 11: UPDATES (10) -->
             <TabItem Header="{Binding Loc[TabUpdates]}" AutomationProperties.Name="{Binding Loc[TabUpdates]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
                     <StackPanel MaxWidth="880">
@@ -627,6 +875,13 @@
                             </Border>
                         </UniformGrid>
 
+                        <Border Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="YouTube komponenta (yt-dlp)" FontWeight="Bold" Foreground="#166534"/>
+                                <TextBlock Text="{Binding YtComponentStatusText}" FontSize="13" Foreground="#15803D" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Border>
+
                         <WrapPanel Margin="0,0,0,14">
                             <Button Content="{Binding Loc[BtnCheckUpdates]}" Command="{Binding CheckAppUpdatesCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
                             <Button Content="{Binding Loc[BtnInstallUpdate]}" Command="{Binding ApplyAppUpdateCommand}" IsEnabled="{Binding CanApplyUpdate}" Style="{StaticResource AccentButtonStyle}"/>
@@ -645,14 +900,14 @@
                                  AcceptsReturn="True"
                                  VerticalScrollBarVisibility="Auto"
                                  VerticalContentAlignment="Top"
-                                 Height="220"
+                                 Height="210"
                                  Padding="10"
                                  AutomationProperties.Name="{Binding Loc[UpdatesNotesHeader]}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 10: WHAT'S NEW / CHANGELOG -->
+            <!-- TAB 12: WHAT'S NEW / CHANGELOG (11) -->
             <TabItem Header="{Binding Loc[TabChangelog]}" AutomationProperties.Name="{Binding Loc[TabChangelog]}">
                 <Grid Margin="16">
                     <Grid.RowDefinitions>
@@ -714,7 +969,7 @@
                 </Grid>
             </TabItem>
 
-            <!-- TAB 11: STATISTICS (GitHub Releases) -->
+            <!-- TAB 13: STATISTICS (12) -->
             <TabItem Header="{Binding Loc[TabStats]}" AutomationProperties.Name="{Binding Loc[TabStats]}">
                 <Grid Margin="16">
                     <Grid.RowDefinitions>
@@ -787,7 +1042,7 @@
                 </Grid>
             </TabItem>
 
-            <!-- TAB 12: HELP & ABOUT -->
+            <!-- TAB 14: HELP & ABOUT (13) -->
             <TabItem Header="{Binding Loc[TabHelp]}" AutomationProperties.Name="{Binding Loc[TabHelp]}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
                     <StackPanel MaxWidth="880">
@@ -798,25 +1053,30 @@
                                 <TextBlock Text="{Binding Loc[HelpAuthorInfo]}" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,2,0,2"/>
                                 <TextBlock Text="{Binding Loc[HelpLicenseInfo]}" FontSize="13.5" FontWeight="SemiBold" Foreground="#065F46" Margin="0,0,0,8"/>
                                 <TextBlock Text="{Binding Loc[HelpAuthorBio]}" FontSize="13.5" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Content="{Binding Loc[BtnOpenLicense]}" Command="{Binding OpenLicenseWindowCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                                    <Button Content="{Binding Loc[StatsOpenRepoBtn]}" Command="{Binding OpenGitHubRepoCommand}" Style="{StaticResource AccentButtonStyle}"/>
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
 
-                        <WrapPanel Margin="0,0,0,14">
-                            <Button Content="{Binding Loc[BtnOpenLicense]}" Command="{Binding OpenLicenseWindowCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
-                            <Button Content="{Binding Loc[BtnCheckUpdates]}" Command="{Binding CheckAppUpdatesCommand}"/>
-                            <Button Content="{Binding Loc[BtnUpdateYtDlp]}" Command="{Binding UpdateYtDlpCommand}" Style="{StaticResource AccentButtonStyle}"/>
-                            <Button Content="{Binding Loc[StatsOpenRepoBtn]}" Command="{Binding OpenGitHubRepoCommand}"/>
-                            <Button Content="{Binding Loc[BtnOpenFolder]}" Command="{Binding OpenDownloadsRootCommand}"/>
-                        </WrapPanel>
+                        <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[HelpAccessibilityTitle]}" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
+                                <TextBlock Text="{Binding Loc[HomeShortcutsBody]}" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </Border>
 
-                        <TextBlock Text="{Binding Loc[HelpAccessibilityTitle]}" FontSize="16" FontWeight="Bold" Margin="0,4,0,6"/>
-                        <TextBlock Text="{Binding Loc[HomeShortcutsBody]}" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,14"/>
-
-                        <TextBlock Text="{Binding Loc[HelpPlatformsTitle]}" FontSize="16" FontWeight="Bold" Margin="0,4,0,6"/>
-                        <TextBlock Text="{Binding Loc[HelpPlatformsBody]}" TextWrapping="Wrap" FontSize="13"/>
+                        <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[HelpPlatformsTitle]}" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
+                                <TextBlock Text="{Binding Loc[HelpPlatformsBody]}" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+
         </TabControl>
     </DockPanel>
 </Window>
