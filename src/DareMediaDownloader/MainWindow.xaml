@@ -85,7 +85,7 @@
                            AutomationProperties.LiveSetting="Polite"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0} | v4.5'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0} | v4.6'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
             </StatusBarItem>
         </StatusBar>
 
@@ -97,12 +97,13 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Hidden/Docked MediaElement (audio-only by default; moved to VideoScreenWindow on F11) -->
-                <Grid x:Name="MediaPlayerHostGrid" Width="0" Height="0" Visibility="Collapsed">
+                <!-- CRITICAL FIX: MediaElement MUST remain Visibility="Visible" (1x1 transparent) so WPF loads and plays audio/video! -->
+                <Grid x:Name="MediaPlayerHostGrid" Width="1" Height="1" Opacity="0.01" Visibility="Visible" IsHitTestVisible="False" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top">
                     <MediaElement x:Name="BuiltInMediaPlayer"
                                   LoadedBehavior="Manual"
                                   UnloadedBehavior="Manual"
                                   ScrubbingEnabled="True"
+                                  Focusable="False"
                                   MediaOpened="BuiltInMediaPlayer_MediaOpened"
                                   MediaEnded="BuiltInMediaPlayer_MediaEnded"
                                   MediaFailed="BuiltInMediaPlayer_MediaFailed"/>
@@ -264,9 +265,13 @@
                               ItemsSource="{Binding SearchResults}"
                               SelectedItem="{Binding SelectedSearchResult}"
                               PreviewKeyDown="SearchResultsList_PreviewKeyDown"
+                              ContextMenuOpening="SearchResultsList_ContextMenuOpening"
                               PreviewMouseRightButtonDown="AccessibleListView_PreviewMouseRightButtonDown"
                               MouseDoubleClick="SearchResultsList_MouseDoubleClick"
                               AutomationProperties.Name="{Binding Loc[TcaSearchResultsLabel]}">
+                        <ListView.ContextMenu>
+                            <ContextMenu/>
+                        </ListView.ContextMenu>
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -319,8 +324,12 @@
                               SelectedItem="{Binding SelectedDownload}"
                               SelectionChanged="DownloadsList_SelectionChanged"
                               PreviewKeyDown="DownloadsList_PreviewKeyDown"
+                              ContextMenuOpening="DownloadsList_ContextMenuOpening"
                               PreviewMouseRightButtonDown="AccessibleListView_PreviewMouseRightButtonDown"
                               AutomationProperties.Name="{Binding Loc[TcaDownloadListLabel]}">
+                        <ListView.ContextMenu>
+                            <ContextMenu/>
+                        </ListView.ContextMenu>
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -395,9 +404,13 @@
                               ItemsSource="{Binding Favorites}"
                               SelectedItem="{Binding SelectedFavoriteItem}"
                               PreviewKeyDown="FavoritesList_PreviewKeyDown"
+                              ContextMenuOpening="FavoritesList_ContextMenuOpening"
                               PreviewMouseRightButtonDown="AccessibleListView_PreviewMouseRightButtonDown"
                               MouseDoubleClick="FavoritesList_MouseDoubleClick"
                               AutomationProperties.Name="{Binding Loc[TcaFavoritesContentLabel]}">
+                        <ListView.ContextMenu>
+                            <ContextMenu/>
+                        </ListView.ContextMenu>
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch"/>

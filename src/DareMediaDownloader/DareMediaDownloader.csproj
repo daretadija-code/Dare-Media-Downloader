@@ -9,16 +9,16 @@
     <AssemblyName>Dare Media Downloader</AssemblyName>
     <RootNamespace>DareMediaDownloader</RootNamespace>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
-    <Version>4.5.0</Version>
-    <AssemblyVersion>4.5.0.0</AssemblyVersion>
-    <FileVersion>4.5.0.0</FileVersion>
-    <InformationalVersion>4.5</InformationalVersion>
+    <Version>4.6.0</Version>
+    <AssemblyVersion>4.6.0.0</AssemblyVersion>
+    <FileVersion>4.6.0.0</FileVersion>
+    <InformationalVersion>4.6</InformationalVersion>
     <Product>Dare Media Downloader</Product>
     <Authors>Darko Tadić</Authors>
     <Company>Darko Tadić</Company>
     <Copyright>Copyright © 2026 Darko Tadić — GNU GPL-3.0-only</Copyright>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
-    <Description>Dare Media Downloader 4.5 — Free, accessible, multilingual (20 languages, English default) audio &amp; video downloader with Dare World Radio–style tabbed settings, unified Windows &amp; Android updates, and complete What's New copy (GNU GPL-3.0-only).</Description>
+    <Description>Dare Media Downloader 4.6 — Fixed Windows &amp; Android built-in media playback, full NVDA Applications-key context menus, inline TalkBack song action menu on Android, and TCA-MediaDownloader workflow (GNU GPL-3.0-only).</Description>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 

@@ -321,28 +321,28 @@ public class CoreTests
     }
 
     [Fact]
-    public void UpdateCheckService_HandlesVersion45AndBothSetupAndPortableUpdaters()
+    public void UpdateCheckService_HandlesVersion46AndBothSetupAndPortableUpdaters()
     {
-        Assert.Equal("4.5", UpdateCheckService.CurrentAppVersion);
-        Assert.True(UpdateCheckService.CompareVersions("4.6", "4.5") > 0);
-        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.5", "4.5.0.0"));
+        Assert.Equal("4.6", UpdateCheckService.CurrentAppVersion);
+        Assert.True(UpdateCheckService.CompareVersions("4.7", "4.6") > 0);
+        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.6", "4.6.0.0"));
 
         var sampleJson = """
             {
-              "tag_name": "v4.6",
-              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.6",
-              "body": "New version 4.6",
+              "tag_name": "v4.7",
+              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.7",
+              "body": "New version 4.7",
               "published_at": "2026-12-28T10:00:00Z",
               "assets": [
-                { "name": "Dare Media Downloader 4.6 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
-                { "name": "Dare Media Downloader 4.6 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
+                { "name": "Dare Media Downloader 4.7 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
+                { "name": "Dare Media Downloader 4.7 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
               ]
             }
             """;
 
-        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.5");
+        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.6");
         Assert.True(info.IsUpdateAvailable);
-        Assert.Equal("4.6", info.LatestVersion);
+        Assert.Equal("4.7", info.LatestVersion);
         Assert.Contains("Setup.exe", info.ExeAssetFileName);
         Assert.Contains("Portable.zip", info.PortableZipFileName);
 
@@ -352,16 +352,16 @@ public class CoreTests
     }
 
     [Fact]
-    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion45AndCopyAllText()
+    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion46AndCopyAllText()
     {
         var bundled = ChangelogService.GetBundledFallback();
-        Assert.True(bundled.Count >= 7);
-        Assert.Equal("4.5", bundled[0].Version);
+        Assert.True(bundled.Count >= 8);
+        Assert.Equal("4.6", bundled[0].Version);
         Assert.True(bundled[0].IsLatest);
 
         var complete = DareMediaDownloader.Views.OptionsWindow.BuildCompleteChangelogText(bundled);
+        Assert.Contains("Dare Media Downloader 4.6", complete);
         Assert.Contains("Dare Media Downloader 4.5", complete);
-        Assert.Contains("Dare Media Downloader 4.4", complete);
     }
 
     [Fact]

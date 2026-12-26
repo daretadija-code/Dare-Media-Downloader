@@ -511,11 +511,74 @@ public partial class MainWindow : Window
         SearchQueryBox.Focus();
     }
 
+    private void SearchResultsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        e.Handled = true;
+        OpenSearchResultContextMenu();
+    }
+
+    private void OpenSearchResultContextMenu()
+    {
+        if (SearchResultsList.SelectedItem is not MediaSearchResult item)
+        {
+            if (_viewModel.SearchResults.Count == 0) return;
+            SearchResultsList.SelectedIndex = 0;
+            item = (MediaSearchResult)SearchResultsList.SelectedItem;
+        }
+
+        var type = item.IsChannel ? UrlContentType.YouTubeChannel
+            : (item.IsPlaylist ? UrlContentType.YouTubePlaylist : YtDlpService.DetectUrlType(item.Url));
+        var cm = BuildDynamicMediaContextMenu(item.Url, item.Title, type, includeMultipleSearch: _viewModel.SearchResults.Count > 1, includeRemoveFav: false, author: item.Author, duration: item.DurationDisplay, source: item.Source);
+        SearchResultsList.ContextMenu = cm;
+        var container = SearchResultsList.ItemContainerGenerator.ContainerFromItem(item) as UIElement ?? SearchResultsList;
+        AccessibleContextMenuHelper.OpenAccessible(cm, container);
+    }
+
+    private void DownloadsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        e.Handled = true;
+        OpenDownloadsContextMenu();
+    }
+
+    private void FavoritesList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        e.Handled = true;
+        if (FavoritesList.SelectedItem is not FavoriteItem fav)
+        {
+            if (_viewModel.Favorites.Count == 0) return;
+            FavoritesList.SelectedIndex = 0;
+            fav = (FavoriteItem)FavoritesList.SelectedItem;
+        }
+        OpenFavoriteContextMenu(fav);
+    }
+
+    private void OpenFavoriteContextMenu(FavoriteItem fav)
+    {
+        var type = fav.IsChannel ? UrlContentType.YouTubeChannel
+            : (fav.IsPlaylist ? UrlContentType.YouTubePlaylist : YtDlpService.DetectUrlType(fav.Url));
+        var cm = BuildDynamicMediaContextMenu(fav.Url, fav.Title, type, includeMultipleSearch: false, includeRemoveFav: true, favId: fav.Id, author: fav.Author, duration: fav.DurationDisplay, source: fav.Source);
+        if (_viewModel.Favorites.Count > 1)
+        {
+            cm.Items.Add(new Separator());
+            cm.Items.Add(MakeMenuItem(_viewModel.Loc["CtxMultipleFavoritesDownload"], () =>
+            {
+                var asResults = _viewModel.Favorites.Select(f => new MediaSearchResult
+                {
+                    Title = f.Title, Author = f.Author, Url = f.Url, Source = f.Source, DurationDisplay = f.DurationDisplay, IsPlaylist = f.IsPlaylist, IsChannel = f.IsChannel
+                });
+                OpenMultipleSelectionDialog(_viewModel.Loc["CtxMultipleFavoritesDownload"], asResults, "Favorites");
+            }));
+        }
+        FavoritesList.ContextMenu = cm;
+        var container = FavoritesList.ItemContainerGenerator.ContainerFromItem(fav) as UIElement ?? FavoritesList;
+        AccessibleContextMenuHelper.OpenAccessible(cm, container);
+    }
+
     private void SearchResultsList_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (SearchResultsList.SelectedItem is not MediaSearchResult item)
         {
-            if (_viewModel.SearchResults.Count > 0 && IsContextTriggerKey(e))
+            if (_viewModel.SearchResults.Count > 0 && (e.Key == Key.Enter || IsContextTriggerKey(e)))
             {
                 SearchResultsList.SelectedIndex = 0;
                 item = (MediaSearchResult)SearchResultsList.SelectedItem;
@@ -525,11 +588,7 @@ public partial class MainWindow : Window
 
         if (e.Key == Key.Enter || IsContextTriggerKey(e))
         {
-            var type = item.IsChannel ? UrlContentType.YouTubeChannel
-                : (item.IsPlaylist ? UrlContentType.YouTubePlaylist : YtDlpService.DetectUrlType(item.Url));
-            var cm = BuildDynamicMediaContextMenu(item.Url, item.Title, type, includeMultipleSearch: _viewModel.SearchResults.Count > 1, includeRemoveFav: false, author: item.Author, duration: item.DurationDisplay, source: item.Source);
-            var container = SearchResultsList.ItemContainerGenerator.ContainerFromItem(item) as UIElement ?? SearchResultsList;
-            AccessibleContextMenuHelper.OpenAccessible(cm, container);
+            OpenSearchResultContextMenu();
             e.Handled = true;
         }
         else if (Keyboard.Modifiers == ModifierKeys.Control && (e.Key == Key.P || e.Key == Key.R))
@@ -863,6 +922,28 @@ public partial class MainWindow : Window
         {
             cm.Items.Add(MakeMenuItem(loc["CtxPlayNow"], () => _ = PlayWithOptionalQualityPromptAsync(url, title)));
             cm.Items.Add(MakeMenuItem(loc["CtxRegularDownload"], () => _ = DownloadUrlDirectAsync(url)));
+
+            // Direct Audio (10 formats) & Video (10 formats) submenus — all items enabled for NVDA arrows
+            var audioSub = new MenuItem { Header = loc["CtxAudioSubmenu"] };
+            AutomationProperties.SetName(audioSub, loc["CtxAudioSubmenu"].Replace("_", ""));
+            foreach (var fmt in SupportedFormatOptions.ContextAudioFormats)
+            {
+                var captured = fmt;
+                audioSub.Items.Add(MakeMenuItem(captured.EffectiveMenuHeader, () =>
+                    _viewModel.EnqueueWithExplicitFormat(url, title, MediaDownloadKind.Audio, captured.Format, captured.Quality, author, source)));
+            }
+            cm.Items.Add(audioSub);
+
+            var videoSub = new MenuItem { Header = loc["CtxVideoSubmenu"] };
+            AutomationProperties.SetName(videoSub, loc["CtxVideoSubmenu"].Replace("_", ""));
+            foreach (var fmt in SupportedFormatOptions.VideoFormats)
+            {
+                var captured = fmt;
+                videoSub.Items.Add(MakeMenuItem(captured.EffectiveMenuHeader, () =>
+                    _viewModel.EnqueueWithExplicitFormat(url, title, MediaDownloadKind.Video, captured.Id, _viewModel.Settings.DefaultVideoResolution, author, source)));
+            }
+            cm.Items.Add(videoSub);
+
             cm.Items.Add(MakeMenuItem(loc["CtxCustomDownload"], () => _ = OpenFormatViewerAsync(url, title)));
             cm.Items.Add(MakeMenuItem(loc["VideoInfoTitle"], () => _ = OpenMediaInfoAsync(url)));
             if (includeMultipleSearch)
@@ -1222,6 +1303,12 @@ public partial class MainWindow : Window
     private void BuiltInMediaPlayer_MediaFailed(object? sender, ExceptionRoutedEventArgs e)
     {
         _playerTimer.Stop();
+        // Automatic fallback to local buffered audio if direct HTTP streaming failed
+        if (BuiltInMediaPlayer.Source != null && BuiltInMediaPlayer.Source.Scheme is "http" or "https")
+        {
+            _ = _viewModel.PlayViaLocalTempBufferAsync();
+            return;
+        }
         _viewModel.OnPlayerMediaFailed(e.ErrorException?.Message ?? "Media playback failed.");
     }
 

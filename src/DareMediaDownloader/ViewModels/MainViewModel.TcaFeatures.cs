@@ -311,6 +311,59 @@ public sealed partial class MainViewModel
         AnnounceAndSetStatus($"{Loc["SearchLimitLabel"]}: {limit}");
     }
 
+    public void EnqueueWithExplicitFormat(
+        string url,
+        string title,
+        MediaDownloadKind kind,
+        string format,
+        string quality,
+        string author = "",
+        string source = "YouTube",
+        bool isPlaylist = false)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return;
+        var item = new DownloadItem
+        {
+            Title = string.IsNullOrWhiteSpace(title) ? url : title,
+            Author = author,
+            Url = url.Trim(),
+            Source = source,
+            Kind = kind,
+            Format = format.Trim().ToLowerInvariant(),
+            Quality = quality,
+            TargetDirectory = EffectiveDownloadFolder,
+            IsPlaylist = isPlaylist,
+            OutputNameMode = _settings.OutputNameComposition,
+            ResumeIncomplete = _settings.ResumeIncompleteDownloads
+        };
+        _downloadManager.Enqueue(item);
+        AnnounceAndSetStatus($"{Loc["StatusDownloadStarted"]}: {item.Title} ({format.ToUpperInvariant()})");
+    }
+
+    private bool _usedTempPlaybackFallback;
+
+    public async Task PlayViaLocalTempBufferAsync()
+    {
+        if (_usedTempPlaybackFallback || string.IsNullOrWhiteSpace(PlayerCurrentSource)) return;
+        _usedTempPlaybackFallback = true;
+        AnnounceAndSetStatus($"{Loc["PlayerLoadingStream"]}: {PlayerCurrentTitle}");
+        var (localPath, err) = await _ytDlp.DownloadPlayableTempAudioAsync(PlayerCurrentSource, _settings.CookiesFilePath);
+        if (!string.IsNullOrWhiteSpace(localPath) && File.Exists(localPath))
+        {
+            PlayerHasMedia = true;
+            PlayerIsPlaying = true;
+            PlayerStatusText = Loc["PlayerPlaying"];
+            PlayerLoadRequested?.Invoke(new Uri(localPath, UriKind.Absolute), PlayerCurrentTitle, true);
+            PlayerSpeedApplyRequested?.Invoke(PlayerSpeed);
+            AnnounceAndSetStatus($"{Loc["PlayerPlaying"]}: {PlayerCurrentTitle}");
+        }
+        else
+        {
+            _sound.Play(SoundCue.DownloadError);
+            AnnounceAndSetStatus($"Playback error: {err}");
+        }
+    }
+
     public async Task PlayUrlWithQualityAsync(string url, string title, string qualityTier = "best")
     {
         if (string.IsNullOrWhiteSpace(url)) return;
@@ -320,6 +373,7 @@ public sealed partial class MainViewModel
             return;
         }
 
+        _usedTempPlaybackFallback = false;
         _sound.Play(SoundCue.Waiting);
         IsBusy = true;
         try
@@ -328,8 +382,10 @@ public sealed partial class MainViewModel
             var (streamUrl, err) = await _ytDlp.ResolvePlayableStreamUrlAsync(url, audioOnly: false, _settings.CookiesFilePath, qualityTier);
             if (string.IsNullOrWhiteSpace(streamUrl))
             {
-                _sound.Play(SoundCue.DownloadError);
-                AnnounceAndSetStatus($"Playback error: {err}");
+                // Automatic fallback to local buffered audio so playback works even on restricted streams
+                PlayerCurrentTitle = string.IsNullOrWhiteSpace(title) ? url : title;
+                PlayerCurrentSource = url;
+                await PlayViaLocalTempBufferAsync();
                 return;
             }
             PlayerCurrentTitle = string.IsNullOrWhiteSpace(title) ? url : title;

@@ -111,12 +111,29 @@ public sealed class ChangelogService
     [
         new ChangelogEntry
         {
+            Version = "4.6",
+            TagName = "v4.6",
+            Title = "Dare Media Downloader 4.6",
+            PublishedAtUtc = new DateTime(2026, 12, 26, 15, 30, 0, DateTimeKind.Utc),
+            ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.6",
+            IsLatest = true,
+            Body = """
+                What's New in 4.6 (Player Fix, NVDA Context Menus & Android Inline Song Menu):
+                • Fixed Windows built-in player playback: MediaElement now stays active in the visual tree (fixing silent Play bug), resolves direct progressive HTTP YouTube streams via android_vr/tv/web_embedded clients, and automatically falls back to buffered local audio if direct streaming fails.
+                • Upgraded Windows context menus (Applications key, Shift+F10, Enter, Right-Click) on Search, Downloads, and Favorites with full NVDA keyboard navigation, Play, Regular Download, 10 Audio + 10 Video format submenus, Custom Format Viewer, Info/Comments, Favorites, and Share/QR.
+                • Upgraded Android Search & Favorites with an inline TalkBack-accessible context menu directly below the selected song (Play, Quick Download, Audio/Video formats, Favorites, Share, Open on Web, Copy Link) without leaving the list.
+                • Upgraded Android YouTube stream resolution & downloads with android_vr/tv/web_embedded client support and search result limit selector (10–500).
+                • Preserved all v4.5 Dare World Radio–style tabbed settings, Windows & Android updates, What's New copy, and 20-language support.
+                """
+        },
+        new ChangelogEntry
+        {
             Version = "4.5",
             TagName = "v4.5",
             Title = "Dare Media Downloader 4.5",
             PublishedAtUtc = new DateTime(2026, 12, 26, 14, 0, 0, DateTimeKind.Utc),
             ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.5",
-            IsLatest = true,
+            IsLatest = false,
             Body = """
                 What's New in 4.5 (Dare World Radio–style organization — Windows & Android):
                 • Reorganized Settings into clean, accessible tabs (General, Downloads, Player, Sound & Accessibility, Updates, What's New, Backup & Data, About & Help) with full NVDA & TalkBack support.

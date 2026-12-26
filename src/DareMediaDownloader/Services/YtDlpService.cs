@@ -320,45 +320,116 @@ public sealed partial class YtDlpService
         if (string.IsNullOrWhiteSpace(mediaUrl) || !IsYtDlpAvailable())
             return (null, "yt-dlp.exe not found in tools folder.");
 
+        // Progressive HTTP(S) formats only (exclude m3u8/HLS so WPF MediaElement plays natively on Windows 11)
+        const string noHls = "[protocol^=http][protocol!=m3u8][protocol!=m3u8_native]";
         string formatExpr = qualityTier.ToLowerInvariant() switch
         {
             "low" => audioOnly
-                ? "worstaudio[ext=m4a]/worstaudio/worst"
-                : "best[height<=360][ext=mp4][vcodec!=none][acodec!=none]/worst[ext=mp4]/bestaudio[ext=m4a]/best",
+                ? $"worstaudio[ext=m4a]{noHls}/worstaudio{noHls}/worst{noHls}/worst"
+                : $"best[height<=360][ext=mp4][vcodec!=none][acodec!=none]{noHls}/best[ext=mp4][vcodec!=none][acodec!=none]{noHls}/bestaudio[ext=m4a]{noHls}/best",
             "medium" => audioOnly
-                ? "bestaudio[abr<=128][ext=m4a]/bestaudio[ext=m4a]/bestaudio/best"
-                : "best[height<=480][ext=mp4][vcodec!=none][acodec!=none]/best[height<=720][ext=mp4]/best",
+                ? $"bestaudio[abr<=128][ext=m4a]{noHls}/bestaudio[ext=m4a]{noHls}/bestaudio{noHls}/best"
+                : $"best[height<=480][ext=mp4][vcodec!=none][acodec!=none]{noHls}/best[height<=720][ext=mp4][vcodec!=none][acodec!=none]{noHls}/best[ext=mp4][vcodec!=none][acodec!=none]{noHls}/best",
             _ => audioOnly
-                ? "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio/best"
-                : "best[ext=mp4][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]/bestaudio[ext=m4a]/best"
+                ? $"bestaudio[ext=m4a]{noHls}/bestaudio[ext=mp3]{noHls}/best[ext=mp4][vcodec!=none][acodec!=none]{noHls}/bestaudio/best"
+                : $"best[ext=mp4][vcodec!=none][acodec!=none]{noHls}/best[vcodec!=none][acodec!=none]{noHls}/bestaudio[ext=m4a]{noHls}/best"
         };
+
+        var trimmed = mediaUrl.Trim();
+        bool isYt = trimmed.Contains("youtube.com", StringComparison.OrdinalIgnoreCase) ||
+                    trimmed.Contains("youtu.be", StringComparison.OrdinalIgnoreCase);
+
+        // First attempt: use android_vr,tv,web_embedded clients on YouTube (bypasses bot-check & returns direct progressive MP4/M4A)
+        var attempts = new List<string?>();
+        if (isYt && string.IsNullOrWhiteSpace(cookiesFile))
+            attempts.Add("youtube:player_client=android_vr,tv,web_embedded");
+        attempts.Add(null);
+
+        string lastErr = string.Empty;
+        foreach (var extractorArgs in attempts)
+        {
+            var args = new List<string>
+            {
+                "-f", formatExpr,
+                "-g",
+                "--no-playlist",
+                "--no-warnings",
+                "--encoding", "utf-8"
+            };
+            if (!string.IsNullOrWhiteSpace(extractorArgs))
+            {
+                args.Add("--extractor-args");
+                args.Add(extractorArgs);
+            }
+            AddCookiesArg(args, cookiesFile);
+            args.Add(trimmed);
+
+            var res = await RunCaptureAsync(args, ct);
+            var firstUrl = res.StdOut
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => l.Trim())
+                .FirstOrDefault(l => l.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                                     l.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
+            if (res.ExitCode == 0 && !string.IsNullOrWhiteSpace(firstUrl))
+                return (firstUrl, string.Empty);
+
+            lastErr = res.StdErr
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .LastOrDefault(l => l.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
+                ?? res.StdErr.Trim();
+        }
+
+        return (null, string.IsNullOrWhiteSpace(lastErr) ? "Unable to resolve playable stream URL." : lastErr);
+    }
+
+    /// <summary>
+    /// Fallback local-buffer playback helper: downloads a fast M4A/MP3 audio file to temp cache when direct streaming fails.
+    /// </summary>
+    public async Task<(string? LocalPath, string ErrorMessage)> DownloadPlayableTempAudioAsync(
+        string mediaUrl,
+        string? cookiesFile = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(mediaUrl) || !IsYtDlpAvailable())
+            return (null, "yt-dlp.exe not found.");
+
+        var cacheDir = Path.Combine(Path.GetTempPath(), "DareMediaDownloader_PlayCache");
+        Directory.CreateDirectory(cacheDir);
+        var baseId = $"play_{Guid.NewGuid():N}";
+        var outTemplate = Path.Combine(cacheDir, $"{baseId}.%(ext)s");
+
+        var trimmed = mediaUrl.Trim();
+        bool isYt = trimmed.Contains("youtube.com", StringComparison.OrdinalIgnoreCase) ||
+                    trimmed.Contains("youtu.be", StringComparison.OrdinalIgnoreCase);
 
         var args = new List<string>
         {
-            "-f", formatExpr,
-            "-g",
+            "-f", "bestaudio[ext=m4a]/bestaudio/best",
             "--no-playlist",
             "--no-warnings",
-            "--encoding", "utf-8"
+            "--encoding", "utf-8",
+            "-o", outTemplate
         };
+        if (isYt && string.IsNullOrWhiteSpace(cookiesFile))
+        {
+            args.Add("--extractor-args");
+            args.Add("youtube:player_client=android_vr,tv,web_embedded");
+        }
+        if (Directory.Exists(FfmpegDirectory))
+        {
+            args.Add("--ffmpeg-location");
+            args.Add(FfmpegDirectory);
+        }
         AddCookiesArg(args, cookiesFile);
-        args.Add(mediaUrl.Trim());
+        args.Add(trimmed);
 
         var res = await RunCaptureAsync(args, ct);
-        var firstUrl = res.StdOut
-            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(l => l.Trim())
-            .FirstOrDefault(l => l.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-                                 l.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+        var file = Directory.GetFiles(cacheDir, $"{baseId}.*").FirstOrDefault();
+        if (res.ExitCode == 0 && !string.IsNullOrWhiteSpace(file) && File.Exists(file))
+            return (file, string.Empty);
 
-        if (res.ExitCode == 0 && !string.IsNullOrWhiteSpace(firstUrl))
-            return (firstUrl, string.Empty);
-
-        var err = res.StdErr
-            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-            .LastOrDefault(l => l.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
-            ?? res.StdErr.Trim();
-        return (null, string.IsNullOrWhiteSpace(err) ? $"yt-dlp greška ({res.ExitCode})" : err);
+        return (null, string.IsNullOrWhiteSpace(res.StdErr) ? $"Playback buffer error ({res.ExitCode})" : res.StdErr.Trim());
     }
 
     public async Task<List<MediaSearchResult>> SearchAsync(
@@ -674,6 +745,13 @@ public sealed partial class YtDlpService
         }
 
         AddCookiesArg(args, cookiesFile);
+        if (string.IsNullOrWhiteSpace(cookiesFile) &&
+            (item.Url.Contains("youtube.com", StringComparison.OrdinalIgnoreCase) ||
+             item.Url.Contains("youtu.be", StringComparison.OrdinalIgnoreCase)))
+        {
+            args.Add("--extractor-args");
+            args.Add("youtube:player_client=android_vr,tv,web_embedded");
+        }
 
         bool isMulti = item.IsPlaylist || item.IsChannel;
         if (isMulti)
