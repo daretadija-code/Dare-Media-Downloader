@@ -8,8 +8,17 @@ public sealed class FavoriteItem
     public string Url { get; set; } = string.Empty;
     public string Source { get; set; } = "YouTube";
     public string DurationDisplay { get; set; } = "-";
-    public string ContentType { get; set; } = "Video / Audio";
+    public string ContentType { get; set; } = "Video";
     public bool IsPlaylist { get; set; }
+    public bool IsChannel { get; set; }
+    /// <summary>
+    /// Category: "video", "playlist", or "channel" (matches TCA-MediaDownloader Favorites tree).
+    /// </summary>
+    public string Category { get; set; } = "video";
+    /// <summary>
+    /// Name of the user-created Video List when Category == "video" (default: "General").
+    /// </summary>
+    public string ListName { get; set; } = "General";
     public DateTime AddedAt { get; set; } = DateTime.Now;
 
     public string AddedAtDisplay => AddedAt.ToString("dd.MM.yyyy HH:mm");
@@ -30,5 +39,5 @@ public sealed class FavoriteItem
     }
 
     public string AccessibleSummary =>
-        $"{Title}. {(string.IsNullOrWhiteSpace(Author) ? "" : $"Izvođač: {Author}. ")}Trajanje: {DurationDisplay}. {ContentType}. Izvor: {Source}. Dodato: {AddedAtDisplay}.";
+        $"{Title}. {(string.IsNullOrWhiteSpace(Author) ? "" : $"{Author}. ")}{(DurationDisplay == "-" ? "" : $"{DurationDisplay}. ")}{ContentType}. {Source}.";
 }

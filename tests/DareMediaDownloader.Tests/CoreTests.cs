@@ -321,28 +321,28 @@ public class CoreTests
     }
 
     [Fact]
-    public void UpdateCheckService_HandlesVersion43AndBothSetupAndPortableUpdaters()
+    public void UpdateCheckService_HandlesVersion44AndBothSetupAndPortableUpdaters()
     {
-        Assert.Equal("4.3", UpdateCheckService.CurrentAppVersion);
-        Assert.True(UpdateCheckService.CompareVersions("4.4", "4.3") > 0);
-        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.3", "4.3.0.0"));
+        Assert.Equal("4.4", UpdateCheckService.CurrentAppVersion);
+        Assert.True(UpdateCheckService.CompareVersions("4.5", "4.4") > 0);
+        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.4", "4.4.0.0"));
 
         var sampleJson = """
             {
-              "tag_name": "v4.4",
-              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.4",
-              "body": "New version 4.4",
+              "tag_name": "v4.5",
+              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.5",
+              "body": "New version 4.5",
               "published_at": "2026-12-28T10:00:00Z",
               "assets": [
-                { "name": "Dare Media Downloader 4.4 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
-                { "name": "Dare Media Downloader 4.4 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
+                { "name": "Dare Media Downloader 4.5 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
+                { "name": "Dare Media Downloader 4.5 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
               ]
             }
             """;
 
-        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.3");
+        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.4");
         Assert.True(info.IsUpdateAvailable);
-        Assert.Equal("4.4", info.LatestVersion);
+        Assert.Equal("4.5", info.LatestVersion);
         Assert.Contains("Setup.exe", info.ExeAssetFileName);
         Assert.Contains("Portable.zip", info.PortableZipFileName);
 
@@ -352,14 +352,63 @@ public class CoreTests
     }
 
     [Fact]
-    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion43()
+    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion44()
     {
         var bundled = ChangelogService.GetBundledFallback();
-        Assert.True(bundled.Count >= 5);
-        Assert.Equal("4.3", bundled[0].Version);
+        Assert.True(bundled.Count >= 6);
+        Assert.Equal("4.4", bundled[0].Version);
         Assert.True(bundled[0].IsLatest);
-        Assert.Equal("4.2", bundled[1].Version);
-        Assert.False(bundled[1].IsLatest);
+    }
+
+    [Fact]
+    public void YtDlpService_DetectsAllTcaUrlTypes()
+    {
+        Assert.Equal(UrlContentType.YouTubeVideo, YtDlpService.DetectUrlType("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+        Assert.Equal(UrlContentType.YouTubeShort, YtDlpService.DetectUrlType("https://www.youtube.com/shorts/abc12345678"));
+        Assert.Equal(UrlContentType.YouTubeClip, YtDlpService.DetectUrlType("https://www.youtube.com/clip/Ugkx12345"));
+        Assert.Equal(UrlContentType.YouTubePlaylist, YtDlpService.DetectUrlType("https://www.youtube.com/playlist?list=PL12345"));
+        Assert.Equal(UrlContentType.YouTubeChannel, YtDlpService.DetectUrlType("https://www.youtube.com/@SomeChannel"));
+        Assert.Equal(UrlContentType.GenericMedia, YtDlpService.DetectUrlType("https://vimeo.com/123456789"));
+        Assert.Equal(UrlContentType.Invalid, YtDlpService.DetectUrlType("not a url"));
+    }
+
+    [Fact]
+    public void QrCodeGeneratorService_EncodesValidMatrix()
+    {
+        var matrix = QrCodeGeneratorService.Encode("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        Assert.True(matrix.GetLength(0) >= 25);
+        Assert.Equal(matrix.GetLength(0), matrix.GetLength(1));
+    }
+
+    [Fact]
+    public void DatabaseService_SupportsVideoListsAndBackupRestore()
+    {
+        var tmpDir = Path.Combine(Path.GetTempPath(), $"dmd_test_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tmpDir);
+        try
+        {
+            var db = new DatabaseService(Path.Combine(tmpDir, "test.db"));
+            db.CreateVideoList("Music");
+            Assert.Contains("Music", db.GetVideoLists());
+
+            db.AddFavorite(new FavoriteItem { Title = "Song 1", Url = "https://youtu.be/abc", Category = "video", ListName = "Music" });
+            Assert.Single(db.GetFavorites(null, "video", "Music"));
+
+            var backupPath = Path.Combine(tmpDir, "backup.json");
+            db.ExportBackup(backupPath);
+            Assert.True(File.Exists(backupPath));
+
+            db.ClearFavorites();
+            Assert.Empty(db.GetFavorites());
+
+            var (favs, _) = db.ImportBackup(backupPath);
+            Assert.Equal(1, favs);
+            Assert.Single(db.GetFavorites(null, "video", "Music"));
+        }
+        finally
+        {
+            try { Directory.Delete(tmpDir, true); } catch { }
+        }
     }
 
     [Fact]

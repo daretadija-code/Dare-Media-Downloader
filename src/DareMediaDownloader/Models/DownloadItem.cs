@@ -24,12 +24,17 @@ public sealed class DownloadItem : INotifyPropertyChanged
     public string Quality { get; init; } = "192K";
     public string TargetDirectory { get; init; } = string.Empty;
     public bool IsPlaylist { get; init; }
+    public bool IsChannel { get; init; }
+    public bool IsOriginalFormat { get; init; }
+    public string CustomFormatId { get; init; } = string.Empty;
+    public OutputNameComposition OutputNameMode { get; init; } = OutputNameComposition.NoNumbering;
+    public bool ResumeIncomplete { get; init; } = true;
     public DateTime CreatedAt { get; init; } = DateTime.Now;
 
     public string Title
     {
         get => _title;
-        set { if (_title != value) { _title = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); } }
+        set { if (_title != value) { _title = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); OnPropertyChanged(nameof(StatusDetailText)); } }
     }
 
     public string Author
@@ -53,6 +58,7 @@ public sealed class DownloadItem : INotifyPropertyChanged
                 OnPropertyChanged(nameof(CanCancel));
                 OnPropertyChanged(nameof(CanRetry));
                 OnPropertyChanged(nameof(AccessibleSummary));
+                OnPropertyChanged(nameof(StatusDetailText));
             }
         }
     }
@@ -68,6 +74,7 @@ public sealed class DownloadItem : INotifyPropertyChanged
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(ProgressDisplay));
                 OnPropertyChanged(nameof(AccessibleSummary));
+                OnPropertyChanged(nameof(StatusDetailText));
             }
         }
     }
@@ -75,31 +82,31 @@ public sealed class DownloadItem : INotifyPropertyChanged
     public string Speed
     {
         get => _speed;
-        set { if (_speed != value) { _speed = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); } }
+        set { if (_speed != value) { _speed = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); OnPropertyChanged(nameof(StatusDetailText)); } }
     }
 
     public string Eta
     {
         get => _eta;
-        set { if (_eta != value) { _eta = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); } }
+        set { if (_eta != value) { _eta = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); OnPropertyChanged(nameof(StatusDetailText)); } }
     }
 
     public string FileSize
     {
         get => _fileSize;
-        set { if (_fileSize != value) { _fileSize = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); } }
+        set { if (_fileSize != value) { _fileSize = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); OnPropertyChanged(nameof(StatusDetailText)); } }
     }
 
     public string OutputPath
     {
         get => _outputPath;
-        set { if (_outputPath != value) { _outputPath = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); } }
+        set { if (_outputPath != value) { _outputPath = value; OnPropertyChanged(); OnPropertyChanged(nameof(AccessibleSummary)); OnPropertyChanged(nameof(StatusDetailText)); } }
     }
 
     public string ErrorMessage
     {
         get => _errorMessage;
-        set { if (_errorMessage != value) { _errorMessage = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusDisplay)); OnPropertyChanged(nameof(AccessibleSummary)); } }
+        set { if (_errorMessage != value) { _errorMessage = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusDisplay)); OnPropertyChanged(nameof(AccessibleSummary)); OnPropertyChanged(nameof(StatusDetailText)); } }
     }
 
     public DateTime? CompletedAt
@@ -108,23 +115,40 @@ public sealed class DownloadItem : INotifyPropertyChanged
         set { if (_completedAt != value) { _completedAt = value; OnPropertyChanged(); } }
     }
 
-    public string FormatSummary => Kind == MediaDownloadKind.Audio
-        ? $"Audio ({Format.ToUpperInvariant()} {(Quality == "0" ? "Original" : Quality)})"
-        : $"Video ({Format.ToUpperInvariant()} {Quality})";
+    public string TypeBadge => IsChannel ? "Channel" : (IsPlaylist ? "Playlist" : (Kind == MediaDownloadKind.Audio ? "Audio" : "Video"));
+
+    public string FormatSummary
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(CustomFormatId))
+                return $"Custom ({CustomFormatId})";
+            if (IsOriginalFormat)
+                return "Original";
+            return Kind == MediaDownloadKind.Audio
+                ? $"Audio ({Format.ToUpperInvariant()} {(Quality == "0" ? "Original" : Quality)})"
+                : $"Video ({Format.ToUpperInvariant()} {Quality})";
+        }
+    }
 
     public string ProgressDisplay => $"{ProgressPercent:0.0}%";
 
     public string StatusDisplay => Status switch
     {
-        DownloadStatus.Queued => "U redu čekanja",
-        DownloadStatus.Downloading => "Preuzimanje",
-        DownloadStatus.Converting => "Konvertovanje",
-        DownloadStatus.Paused => "Pauzirano",
-        DownloadStatus.Completed => "Završeno",
-        DownloadStatus.Cancelled => "Otkazano",
-        DownloadStatus.Failed => string.IsNullOrWhiteSpace(ErrorMessage) ? "Greška" : $"Greška: {ErrorMessage}",
+        DownloadStatus.Queued => "Queued",
+        DownloadStatus.Downloading => "Downloading",
+        DownloadStatus.Converting => "Converting",
+        DownloadStatus.Paused => "Paused",
+        DownloadStatus.Completed => "Completed",
+        DownloadStatus.Cancelled => "Cancelled",
+        DownloadStatus.Failed => string.IsNullOrWhiteSpace(ErrorMessage) ? "Error" : $"Error: {ErrorMessage}",
         _ => Status.ToString()
     };
+
+    public string StatusDetailText =>
+        $"[{TypeBadge}] {Title} | {FormatSummary} | {StatusDisplay} ({ProgressDisplay}) | Speed: {Speed} | ETA: {Eta} | Size: {FileSize}" +
+        (string.IsNullOrWhiteSpace(OutputPath) ? "" : $"\nFile: {OutputPath}") +
+        (string.IsNullOrWhiteSpace(ErrorMessage) ? "" : $"\nError: {ErrorMessage}");
 
     public bool CanPause => Status is DownloadStatus.Downloading or DownloadStatus.Queued;
     public bool CanResume => Status is DownloadStatus.Paused;
@@ -132,7 +156,7 @@ public sealed class DownloadItem : INotifyPropertyChanged
     public bool CanRetry => Status is DownloadStatus.Failed or DownloadStatus.Cancelled;
 
     public string AccessibleSummary =>
-        $"{Title}. {FormatSummary}. Status: {StatusDisplay}. Napredak: {ProgressDisplay}. Brzina: {Speed}. Preostalo: {Eta}. Veličina: {FileSize}.";
+        $"({TypeBadge}) {Title}. {FormatSummary}. {StatusDisplay}, {ProgressDisplay}. Speed: {Speed}, ETA: {Eta}.";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

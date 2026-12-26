@@ -14,6 +14,8 @@ public sealed class MediaSearchResult : INotifyPropertyChanged
     public double? DurationSeconds { get; set; }
     public string ContentType { get; set; } = "Video";
     public bool IsPlaylist { get; set; }
+    public bool IsChannel { get; set; }
+    public bool IsLive { get; set; }
     public int? PlaylistItemCount { get; set; }
     public string ThumbnailUrl { get; set; } = string.Empty;
     public string Source { get; set; } = "YouTube";
@@ -34,6 +36,8 @@ public sealed class MediaSearchResult : INotifyPropertyChanged
         }
     }
 
+    public string TypePrefix => IsChannel ? "(Channel)" : (IsPlaylist ? "(Playlist)" : "(Video)");
+
     public string DetailsSummary
     {
         get
@@ -44,26 +48,25 @@ public sealed class MediaSearchResult : INotifyPropertyChanged
             if (!string.IsNullOrWhiteSpace(DurationDisplay) && DurationDisplay != "-")
                 parts.Add(DurationDisplay);
             if (IsPlaylist && PlaylistItemCount.HasValue && PlaylistItemCount.Value > 0)
-                parts.Add($"{PlaylistItemCount.Value} stavki");
+                parts.Add($"~{PlaylistItemCount.Value} videos");
             parts.Add(ContentType);
             parts.Add(Source);
             return string.Join(" • ", parts);
         }
     }
 
-    /// <summary>
-    /// Clear, natural screen-reader description for NVDA, JAWS, and Windows Narrator.
-    /// </summary>
     public string AccessibleSummary
     {
         get
         {
-            var selectedText = IsSelected ? "Izabrano. " : string.Empty;
-            var authorText = string.IsNullOrWhiteSpace(Author) ? "Nepoznat izvođač" : Author;
-            var durationText = IsPlaylist
-                ? (PlaylistItemCount.HasValue ? $"Plejlista, {PlaylistItemCount.Value} stavki" : "Plejlista")
-                : $"Trajanje: {DurationDisplay}";
-            return $"{selectedText}{Title}. Izvođač: {authorText}. {durationText}. Vrsta: {ContentType}. Izvor: {Source}.";
+            var selectedText = IsSelected ? "[Selected] " : string.Empty;
+            var authorText = string.IsNullOrWhiteSpace(Author) ? string.Empty : $" — {Author}";
+            var durationText = IsChannel
+                ? string.Empty
+                : (IsPlaylist
+                    ? (PlaylistItemCount.HasValue ? $" — ~{PlaylistItemCount.Value} videos" : string.Empty)
+                    : (DurationDisplay == "-" ? string.Empty : $" — {DurationDisplay}"));
+            return $"{selectedText}{TypePrefix} {Title}{authorText}{durationText}. {Source}.";
         }
     }
 

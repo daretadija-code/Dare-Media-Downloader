@@ -10,22 +10,25 @@ using System.Windows.Input;
 
 namespace DareMediaDownloader.ViewModels;
 
-public sealed class MainViewModel : ViewModelBase
+public sealed partial class MainViewModel : ViewModelBase
 {
-    public const int TabIdxHome = 0;
+    public const int TabIdxUrl = 0;
     public const int TabIdxSearch = 1;
-    public const int TabIdxAudio = 2;
-    public const int TabIdxVideo = 3;
-    public const int TabIdxPlaylists = 4;
-    public const int TabIdxDownloads = 5;
-    public const int TabIdxPlayer = 6;
-    public const int TabIdxFavorites = 7;
-    public const int TabIdxHistory = 8;
-    public const int TabIdxSettings = 9;
-    public const int TabIdxUpdates = 10;
-    public const int TabIdxChangelog = 11;
-    public const int TabIdxStats = 12;
-    public const int TabIdxHelp = 13;
+    public const int TabIdxDownloads = 2;
+    public const int TabIdxFavorites = 3;
+
+    // Legacy aliases retained for compatibility
+    public const int TabIdxHome = 0;
+    public const int TabIdxAudio = 0;
+    public const int TabIdxVideo = 0;
+    public const int TabIdxPlaylists = 1;
+    public const int TabIdxPlayer = 0;
+    public const int TabIdxHistory = 2;
+    public const int TabIdxSettings = 0;
+    public const int TabIdxUpdates = 0;
+    public const int TabIdxChangelog = 0;
+    public const int TabIdxStats = 0;
+    public const int TabIdxHelp = 0;
 
     private readonly PortablePathService _paths;
     private readonly DatabaseService _database;
@@ -501,6 +504,8 @@ public sealed class MainViewModel : ViewModelBase
         _ytDlp = ytDlp;
         _ytUpdater = new YouTubeComponentUpdaterService(_paths);
         _announcer = announcer;
+        _sound = new SoundFeedbackService(() => _settings);
+        _ffmpegService = new FfmpegConversionService(_paths);
         _updateChecker = new UpdateCheckService();
         _statsService = new GitHubStatsService(_database);
         _changelogService = new ChangelogService(_database);
@@ -529,15 +534,17 @@ public sealed class MainViewModel : ViewModelBase
         _playlistVideoFormat = _searchVideoFormat;
         _playlistVideoResolution = _searchVideoResolution;
 
-        _downloadManager = new DownloadManagerService(_ytDlp, _database, () => _settings, AnnounceAndSetStatus, _ytUpdater);
+        _downloadManager = new DownloadManagerService(_ytDlp, _database, () => _settings, AnnounceAndSetStatus, _ytUpdater, _sound);
         _downloadManager.HistoryUpdated += () => Application.Current?.Dispatcher.BeginInvoke(LoadHistory);
         _downloadManager.YtDlpVersionUpdated += ver => Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             YtDlpVersion = ver;
-            YtComponentStatusText = $"YouTube komponenta yt-dlp je automatski ažurirana na verziju {ver}.";
+            YtComponentStatusText = $"YouTube component yt-dlp updated to {ver}.";
         });
         _downloadManager.CountsChanged += () => Application.Current?.Dispatcher.BeginInvoke(() =>
             OnPropertyChanged(nameof(DownloadsSummaryText)));
+
+        InitializeTcaState();
 
         // Commands
         QuickSearchCommand = new AsyncRelayCommand(QuickSearchAsync);

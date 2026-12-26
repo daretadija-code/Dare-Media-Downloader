@@ -111,12 +111,30 @@ public sealed class ChangelogService
     [
         new ChangelogEntry
         {
+            Version = "4.4",
+            TagName = "v4.4",
+            Title = "Dare Media Downloader 4.4",
+            PublishedAtUtc = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc),
+            ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.4",
+            IsLatest = true,
+            Body = """
+                What's New in 4.4 (Complete TCA-MediaDownloader workflow & accessibility upgrade — Windows & Android):
+                • Reorganized main window into 4 fast, screen-reader-first tabs (URL Alt+1, Search Alt+2, Downloads Alt+3, Favorites Alt+4) with persistent built-in Player & Controls (F1–F12) and full Tools & Menu bar.
+                • Fixed Windows NVDA/keyboard menu navigation (ContextMenu focus now moves cleanly to the first enabled item so arrows and Enter always work).
+                • Preserved keyboard & screen-reader focus during downloads (new downloads append cleanly without jumping to top of list).
+                • Added YouTube Shorts, Clips, Channel search, Format Viewer (custom format ID), Video/Playlist/Channel Info viewer, Comments Viewer with accessible HTML export, FFmpeg Audio Track Extractor, YouTube Live Chat Reader, Share submenu (Twitter/X, Facebook, Telegram, WhatsApp, Mastodon, QR Code), Output Name Composition, Quick Settings, Options (General/Downloads/Player/Sound), Sound Feedback cues, Custom Video Lists in Favorites, and Database Backup/Restore.
+                • Fixed Android Back-button navigation during playback and added matching TCA-4.4 tabs, tools, and TalkBack focus preservation.
+                • Updated all 20 languages (English default).
+                """
+        },
+        new ChangelogEntry
+        {
             Version = "4.3",
             TagName = "v4.3",
             Title = "Dare Media Downloader 4.3",
             PublishedAtUtc = new DateTime(2026, 12, 25, 19, 30, 0, DateTimeKind.Utc),
             ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.3",
-            IsLatest = true,
+            IsLatest = false,
             Body = """
                 What's New in 4.3 (Windows & Android unified release):
                 • Expanded multilingual support to 20 complete languages: English (default), Srpski (latinica), Српски (ћирилица), Hrvatski, Bosanski, Deutsch, Français, Español, Italiano, Русский, Português, Polski, Türkçe, Nederlands, Українська, Čeština, Română, Български, Ελληνικά, Magyar.

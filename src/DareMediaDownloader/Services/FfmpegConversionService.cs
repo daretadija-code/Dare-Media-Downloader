@@ -204,6 +204,104 @@ public sealed class FfmpegConversionService
         return code == 0 && !string.IsNullOrWhiteSpace(stdOut);
     }
 
+    public async Task<List<AudioTrackInfo>> ProbeAudioTracksAsync(string filePath, CancellationToken ct = default)
+    {
+        var tracks = new List<AudioTrackInfo>();
+        if (!File.Exists(filePath) || !File.Exists(FfprobePath))
+            return tracks;
+
+        var args = new List<string>
+        {
+            "-v", "error",
+            "-select_streams", "a",
+            "-show_entries", "stream=index,codec_name,channels,sample_rate,bit_rate:stream_tags=language,title",
+            "-of", "json",
+            filePath
+        };
+        var (code, stdOut, _) = await RunToolAsync(FfprobePath, args, ct);
+        if (code != 0 || string.IsNullOrWhiteSpace(stdOut)) return tracks;
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(stdOut);
+            if (!doc.RootElement.TryGetProperty("streams", out var streams) || streams.ValueKind != System.Text.Json.JsonValueKind.Array)
+                return tracks;
+
+            int order = 0;
+            foreach (var s in streams.EnumerateArray())
+            {
+                int idx = s.TryGetProperty("index", out var ip) && ip.TryGetInt32(out var iv) ? iv : order;
+                string codec = s.TryGetProperty("codec_name", out var cp) ? cp.GetString() ?? "audio" : "audio";
+                int ch = s.TryGetProperty("channels", out var chp) && chp.TryGetInt32(out var chv) ? chv : 2;
+                string sr = s.TryGetProperty("sample_rate", out var srp) ? srp.GetString() ?? "" : "";
+                string br = s.TryGetProperty("bit_rate", out var brp) ? brp.GetString() ?? "" : "";
+                string lang = "und";
+                string title = string.Empty;
+                if (s.TryGetProperty("tags", out var tags) && tags.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    if (tags.TryGetProperty("language", out var lp)) lang = lp.GetString() ?? "und";
+                    if (tags.TryGetProperty("title", out var tp)) title = tp.GetString() ?? "";
+                }
+
+                tracks.Add(new AudioTrackInfo
+                {
+                    StreamIndex = idx,
+                    AudioOrderIndex = order++,
+                    CodecName = codec,
+                    Channels = ch,
+                    SampleRate = string.IsNullOrWhiteSpace(sr) ? "-" : $"{sr} Hz",
+                    BitRate = long.TryParse(br, out var brNum) && brNum > 0 ? $"{brNum / 1000} kbps" : "-",
+                    Language = lang,
+                    Title = title
+                });
+            }
+        }
+        catch
+        {
+            // Ignore malformed probe JSON
+        }
+
+        return tracks;
+    }
+
+    public async Task<(bool Success, string ErrorMessage)> ExtractAudioTrackAsync(
+        string inputPath,
+        int audioOrderIndex,
+        string outputPath,
+        CancellationToken ct = default)
+    {
+        if (!File.Exists(FfmpegPath))
+            return (false, "ffmpeg.exe not found.");
+        if (!File.Exists(inputPath))
+            return (false, "Input file not found.");
+
+        var ext = Path.GetExtension(outputPath).TrimStart('.').ToLowerInvariant();
+        var args = new List<string>
+        {
+            "-y", "-hide_banner", "-loglevel", "error",
+            "-i", inputPath,
+            "-map", $"0:a:{audioOrderIndex}",
+            "-vn"
+        };
+
+        switch (ext)
+        {
+            case "mp3": args.AddRange(["-c:a", "libmp3lame", "-b:a", "192k"]); break;
+            case "m4a": args.AddRange(["-c:a", "aac", "-b:a", "192k"]); break;
+            case "flac": args.AddRange(["-c:a", "flac"]); break;
+            case "wav": args.AddRange(["-c:a", "pcm_s16le"]); break;
+            case "ogg": args.AddRange(["-c:a", "libvorbis", "-q:a", "5"]); break;
+            case "opus": args.AddRange(["-c:a", "libopus", "-b:a", "160k"]); break;
+            default: args.AddRange(["-c:a", "copy"]); break;
+        }
+
+        args.Add(outputPath);
+        var (code, _, stdErr) = await RunToolAsync(FfmpegPath, args, ct);
+        return code == 0 && File.Exists(outputPath)
+            ? (true, string.Empty)
+            : (false, string.IsNullOrWhiteSpace(stdErr) ? $"FFmpeg exited with code {code}" : stdErr.Trim());
+    }
+
     private static async Task<(int ExitCode, string StdOut, string StdErr)> RunToolAsync(string exePath, List<string> args, CancellationToken ct)
     {
         var psi = new ProcessStartInfo

@@ -9,16 +9,16 @@
     <AssemblyName>Dare Media Downloader</AssemblyName>
     <RootNamespace>DareMediaDownloader</RootNamespace>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
-    <Version>4.3.0</Version>
-    <AssemblyVersion>4.3.0.0</AssemblyVersion>
-    <FileVersion>4.3.0.0</FileVersion>
-    <InformationalVersion>4.3</InformationalVersion>
+    <Version>4.4.0</Version>
+    <AssemblyVersion>4.4.0.0</AssemblyVersion>
+    <FileVersion>4.4.0.0</FileVersion>
+    <InformationalVersion>4.4</InformationalVersion>
     <Product>Dare Media Downloader</Product>
     <Authors>Darko Tadić</Authors>
     <Company>Darko Tadić</Company>
     <Copyright>Copyright © 2026 Darko Tadić — GNU GPL-3.0-only</Copyright>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
-    <Description>Dare Media Downloader 4.3 — Free, accessible, multilingual (20 languages, English default) audio &amp; video downloader with 10 audio and 10 video formats (GNU GPL-3.0-only).</Description>
+    <Description>Dare Media Downloader 4.4 — Free, accessible, multilingual (20 languages, English default) audio &amp; video downloader with TCA-inspired workflow, live chat, comments viewer, audio extractor, and full NVDA accessibility (GNU GPL-3.0-only).</Description>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 

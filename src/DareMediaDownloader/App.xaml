@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <!-- Clean, modern, high-contrast accessible palette -->
         <SolidColorBrush x:Key="AppBgBrush" Color="#F4F6FA"/>
         <SolidColorBrush x:Key="CardBgBrush" Color="#FFFFFF"/>

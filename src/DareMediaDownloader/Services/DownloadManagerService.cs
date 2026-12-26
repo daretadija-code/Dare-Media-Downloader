@@ -11,6 +11,7 @@ public sealed class DownloadManagerService
     private readonly YtDlpService _ytDlp;
     private readonly DatabaseService _database;
     private readonly YouTubeComponentUpdaterService? _ytUpdater;
+    private readonly SoundFeedbackService? _sound;
     private readonly Func<AppSettings> _settingsAccessor;
     private readonly Action<string> _announce;
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _activeTokens = new();
@@ -25,19 +26,22 @@ public sealed class DownloadManagerService
     public int ActiveCount => Downloads.Count(d => d.Status is DownloadStatus.Downloading or DownloadStatus.Converting);
     public int QueuedCount => Downloads.Count(d => d.Status == DownloadStatus.Queued);
     public int CompletedCount => Downloads.Count(d => d.Status == DownloadStatus.Completed);
+    public int FailedCount => Downloads.Count(d => d.Status == DownloadStatus.Failed);
 
     public DownloadManagerService(
         YtDlpService ytDlp,
         DatabaseService database,
         Func<AppSettings> settingsAccessor,
         Action<string> announce,
-        YouTubeComponentUpdaterService? ytUpdater = null)
+        YouTubeComponentUpdaterService? ytUpdater = null,
+        SoundFeedbackService? sound = null)
     {
         _ytDlp = ytDlp;
         _database = database;
         _settingsAccessor = settingsAccessor;
         _announce = announce;
         _ytUpdater = ytUpdater;
+        _sound = sound;
         _semaphore = new SemaphoreSlim(Math.Clamp(_settingsAccessor().MaxConcurrentDownloads, 1, 5));
     }
 
@@ -49,11 +53,13 @@ public sealed class DownloadManagerService
 
     public DownloadItem Enqueue(DownloadItem item)
     {
+        // Append at end so existing items keep their indices and NVDA/keyboard focus NEVER jumps!
         RunOnUi(() =>
         {
-            Downloads.Insert(0, item);
+            Downloads.Add(item);
             CountsChanged?.Invoke();
         });
+        _sound?.Play(SoundCue.NewDownload);
         StartItemAsync(item);
         return item;
     }
@@ -147,6 +153,22 @@ public sealed class DownloadManagerService
         {
             var done = Downloads.Where(d => d.Status is DownloadStatus.Completed or DownloadStatus.Cancelled).ToList();
             foreach (var d in done)
+            {
+                Downloads.Remove(d);
+                removed++;
+            }
+            CountsChanged?.Invoke();
+        });
+        return removed;
+    }
+
+    public int ClearFailed()
+    {
+        int removed = 0;
+        RunOnUi(() =>
+        {
+            var failed = Downloads.Where(d => d.Status == DownloadStatus.Failed).ToList();
+            foreach (var d in failed)
             {
                 Downloads.Remove(d);
                 removed++;
@@ -257,7 +279,8 @@ public sealed class DownloadManagerService
                         HistoryUpdated?.Invoke();
                     }
 
-                    _announce($"Preuzimanje završeno: {item.Title}");
+                    _sound?.Play(SoundCue.DownloadComplete);
+                    _announce($"Download completed: {item.Title}");
                 }
                 else
                 {
@@ -266,7 +289,8 @@ public sealed class DownloadManagerService
                         item.Status = DownloadStatus.Failed;
                         CountsChanged?.Invoke();
                     });
-                    _announce($"Greška pri preuzimanju: {item.Title}. {item.ErrorMessage}");
+                    _sound?.Play(SoundCue.DownloadError);
+                    _announce($"Download failed: {item.Title}. {item.ErrorMessage}");
                 }
             }
             catch (Exception ex)
@@ -277,7 +301,8 @@ public sealed class DownloadManagerService
                     item.Status = DownloadStatus.Failed;
                     CountsChanged?.Invoke();
                 });
-                _announce($"Greška pri preuzimanju: {item.Title}");
+                _sound?.Play(SoundCue.DownloadError);
+                _announce($"Download failed: {item.Title}");
             }
             finally
             {
