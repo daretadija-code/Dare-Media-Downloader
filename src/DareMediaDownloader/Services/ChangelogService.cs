@@ -111,12 +111,28 @@ public sealed class ChangelogService
     [
         new ChangelogEntry
         {
+            Version = "4.5",
+            TagName = "v4.5",
+            Title = "Dare Media Downloader 4.5",
+            PublishedAtUtc = new DateTime(2026, 12, 26, 14, 0, 0, DateTimeKind.Utc),
+            ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.5",
+            IsLatest = true,
+            Body = """
+                What's New in 4.5 (Dare World Radio–style organization — Windows & Android):
+                • Reorganized Settings into clean, accessible tabs (General, Downloads, Player, Sound & Accessibility, Updates, What's New, Backup & Data, About & Help) with full NVDA & TalkBack support.
+                • Upgraded Updates section to match Dare World Radio: check for new version, install/apply updates, update yt-dlp, copy version/diagnostics info, jump directly to What's New, and direct download links for BOTH Windows Setup EXE and Android APK.
+                • Upgraded What's New section with search filter, Copy Current Version, and Copy Complete Text (All Versions) buttons for instant clipboard copy.
+                • Kept all v4.4 media downloader, TCA workflow, Live Chat, Comments HTML export, FFmpeg Audio Extractor, QR Code/Share, and 20-language features intact.
+                """
+        },
+        new ChangelogEntry
+        {
             Version = "4.4",
             TagName = "v4.4",
             Title = "Dare Media Downloader 4.4",
             PublishedAtUtc = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc),
             ReleaseUrl = $"{UpdateCheckService.RepositoryHtmlUrl}/releases/tag/v4.4",
-            IsLatest = true,
+            IsLatest = false,
             Body = """
                 What's New in 4.4 (Complete TCA-MediaDownloader workflow & accessibility upgrade — Windows & Android):
                 • Reorganized main window into 4 fast, screen-reader-first tabs (URL Alt+1, Search Alt+2, Downloads Alt+3, Favorites Alt+4) with persistent built-in Player & Controls (F1–F12) and full Tools & Menu bar.

@@ -4,7 +4,7 @@
 ; Accessible installer with "I &Agree" (Alt+A) on the License page and silent auto-update support.
 
 #define MyAppName "Dare Media Downloader"
-#define MyAppVersion "4.4"
+#define MyAppVersion "4.5"
 #define MyAppPublisher "Darko Tadić"
 #define MyAppURL "https://github.com/daretadija-code/Dare-Media-Downloader"
 #define MyAppContact "dare.tadija@gmail.com"
@@ -60,8 +60,8 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\portable\Dare Media Downloader 4.4\Dare Media Downloader.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\portable\Dare Media Downloader 4.4\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\portable\Dare Media Downloader 4.5\Dare Media Downloader.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\portable\Dare Media Downloader 4.5\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 

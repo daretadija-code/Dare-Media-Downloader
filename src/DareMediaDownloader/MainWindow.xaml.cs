@@ -334,14 +334,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private void MenuOptions_Click(object sender, RoutedEventArgs e) => OpenOptionsDialog();
+    private void MenuOptions_Click(object sender, RoutedEventArgs e) => OpenOptionsDialog(OptionsWindow.TabGeneral);
 
-    private void OpenOptionsDialog()
+    private void OpenOptionsDialog(int initialTabIndex = OptionsWindow.TabGeneral)
     {
         bool wasPlaying = _viewModel.PlayerIsPlaying;
         if (wasPlaying) BuiltInMediaPlayer.Pause();
 
-        var win = new OptionsWindow(_viewModel.Settings, _viewModel.Loc, _viewModel.SoundService) { Owner = this };
+        var win = new OptionsWindow(_viewModel, _announcer, initialTabIndex) { Owner = this };
         if (win.ShowDialog() == true)
         {
             _viewModel.ApplySettingsChangesAfterDialog(win.LanguageWasChanged);
@@ -350,12 +350,12 @@ public partial class MainWindow : Window
         if (wasPlaying) BuiltInMediaPlayer.Play();
     }
 
-    private void MenuUpdates_Click(object sender, RoutedEventArgs e) => SecondaryInfoWindows.ShowUpdatesWindow(this, _viewModel);
+    private void MenuUpdates_Click(object sender, RoutedEventArgs e) => OpenOptionsDialog(OptionsWindow.TabUpdates);
     private void MenuHistory_Click(object sender, RoutedEventArgs e) => SecondaryInfoWindows.ShowHistoryWindow(this, _viewModel);
-    private void MenuChangelog_Click(object sender, RoutedEventArgs e) => SecondaryInfoWindows.ShowChangelogWindow(this, _viewModel);
+    private void MenuChangelog_Click(object sender, RoutedEventArgs e) => OpenOptionsDialog(OptionsWindow.TabWhatsNew);
     private void MenuStats_Click(object sender, RoutedEventArgs e) => SecondaryInfoWindows.ShowStatsWindow(this, _viewModel);
     private void MenuManual_Click(object sender, RoutedEventArgs e) => SecondaryInfoWindows.ShowManualWindow(this, _viewModel);
-    private void MenuAbout_Click(object sender, RoutedEventArgs e) => SecondaryInfoWindows.ShowAboutWindow(this, _viewModel);
+    private void MenuAbout_Click(object sender, RoutedEventArgs e) => OpenOptionsDialog(OptionsWindow.TabAbout);
     private void MenuExit_Click(object sender, RoutedEventArgs e) => Close();
 
     // ======================== TAB 1: URL HANDLERS ========================
