@@ -19,6 +19,7 @@ public sealed class DownloadItem : INotifyPropertyChanged
     public Guid Id { get; init; } = Guid.NewGuid();
     public string Url { get; init; } = string.Empty;
     public string Source { get; init; } = "YouTube";
+    public string EngineName { get; set; } = string.Empty;
     public MediaDownloadKind Kind { get; init; }
     public string Format { get; init; } = "mp3";
     public string Quality { get; init; } = "192K";
@@ -146,7 +147,9 @@ public sealed class DownloadItem : INotifyPropertyChanged
     };
 
     public string StatusDetailText =>
-        $"[{TypeBadge}] {Title} | {FormatSummary} | {StatusDisplay} ({ProgressDisplay}) | Speed: {Speed} | ETA: {Eta} | Size: {FileSize}" +
+        $"[{TypeBadge}] {Title} | {Source}" +
+        (string.IsNullOrWhiteSpace(EngineName) ? "" : $" ({EngineName})") +
+        $" | {FormatSummary} | {StatusDisplay} ({ProgressDisplay}) | Speed: {Speed} | ETA: {Eta} | Size: {FileSize}" +
         (string.IsNullOrWhiteSpace(OutputPath) ? "" : $"\nFile: {OutputPath}") +
         (string.IsNullOrWhiteSpace(ErrorMessage) ? "" : $"\nError: {ErrorMessage}");
 

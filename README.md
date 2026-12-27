@@ -1,65 +1,28 @@
-# Dare Media Downloader 4.3
+# Dare Media Downloader 5.0
 
 **Autor:** Darko Tadić (`dare.tadija@gmail.com` | https://t.me/Dare988)  
-**Verzija:** 4.3  
+**Verzija:** 5.0  
 **Platforma:** Windows 10 i Windows 11, 64-bit  
-**Izdanja:** Windows Setup EXE (`Dare Media Downloader 4.3 Setup.exe`) i Portable ZIP (`Dare Media Downloader 4.3 Portable.zip`)  
-**Android verzija (4.3):** https://github.com/daretadija-code/Dare-Media-Downloader-Android  
+**Izdanja:** Windows Setup EXE (`Dare Media Downloader 5.0 Setup.exe`) i Portable ZIP (`Dare Media Downloader 5.0 Portable.zip`)  
+**Android verzija (5.0):** https://github.com/daretadija-code/Dare-Media-Downloader-Android (APK i AAB)  
 **Licenca:** GNU GPL-3.0-only  
 **GitHub repozitorijum:** https://github.com/daretadija-code/Dare-Media-Downloader
 
 ---
 
-## Novosti u verziji 4.3
+## Šta je novo u verziji 5.0
 
-- **20 potpuno prevedenih jezika** (usklađeno na Windows-u i Android-u): **English (podrazumevani)**, Srpski (latinica), Српски (ћирилица), Hrvatski, Bosanski, Deutsch, Français, Español, Italiano, Русский, Português, Polski, Türkçe, Nederlands, Українська, Čeština, Română, Български, Ελληνικά, Magyar.
-- **Engleski (`en`) je podrazumevani jezik** prilikom prvog pokretanja na obe platforme.
-- **Jedinstvena verzija 4.3** za Windows (Setup EXE + Portable ZIP) i Android (potpisani APK).
-
----
-
-## O programu i autoru
-
-**Dare Media Downloader 4.2** je besplatan, otvorenog koda (`GNU GPL-3.0-only`), višejezičan i potpuno pristupačan program za pretraživanje, reprodukciju i preuzimanje audio i video sadržaja. Posebno je prilagođen korisnicima koji rade pomoću tastature i čitača ekrana (**NVDA**, **JAWS**, **Windows Narrator**), uz potpunu podršku za rad mišem.
-
-Autor programa, **Darko Tadić**, nije profesionalni programer, već ljubitelj računara, telefona i razvoja korisnih, jednostavnih i pristupačnih aplikacija.
-
----
-
-## Novosti u verziji 4.2
-
-- **Kaskadni kontekstni meni u svim listama (`Aplikacioni taster` / `Shift+F10` / desni klik miša) sa jasnim prečicama:**
-  - **`Pusti` (`P`)** — odmah pokreće reprodukciju izabranog sadržaja u ugrađenom plejeru (sa podrazumevanom jačinom zvuka **50%**).
-  - **`Preuzmi` (`R`) → `Audio preuzimanje` (`A`) / `Video preuzimanje` (`V`)** — direktan izbor željenog formata jednim potezom bez dodatnih prozora, sa jasnim prečicama `1`–`0` i razdvojenim sekcijama **Dostupni (izvorni)** i **Konvertovani (FFmpeg)**.
-- **10 funkcionalnih audio formata (testirano sa FFmpeg/FFprobe):**
-  - *Dostupni (izvorni):* **MP3**, **M4A**, **OPUS**, **AAC**
-  - *Konvertovani (FFmpeg):* **FLAC**, **WAV**, **OGG (Vorbis)**, **WMA**, **AIFF**, **AC3**
-- **10 funkcionalnih video formata (testirano sa FFmpeg/FFprobe):**
-  - *Dostupni (izvorni):* **MP4**, **MKV**, **WEBM**, **MOV**
-  - *Konvertovani (FFmpeg):* **AVI**, **WMV**, **FLV**, **MPEG (MPG)**, **TS**, **3GP**
-- **Ugrađeni audio i video plejer (`7. Plejer` / `Ctrl+P`)** sa podrazumevanom jačinom zvuka **50%** i automatskim pamćenjem jačine u SQLite bazi.
-- **Automatsko ažuriranje i samooporavak YouTube komponente (`yt-dlp`)** sa SHA-256 proverom, `--version` testom i automatskim backup/rollback mehanizmom.
-- **Omiljeni sadržaji (`8. Omiljeni` / `Ctrl+8`)**, **10 jezika**, **GitHub ažuriranja**, **Šta je novo** i **Statistika**.
-
----
-
-## Prečice na tastaturi (NVDA / JAWS / Windows Narrator)
-
-| Prečica | Radnja |
-|---|---|
-| `Aplikacioni taster` / `Shift+F10` | Kontekstni meni: `P` (Pusti), `R` → `A`/`V` → `1`–`0` (Preuzmi u izabranom formatu), `D` (Omiljeni), `K` (Kopiraj link), `I` (Informacije) |
-| `Ctrl+1` – `Ctrl+9` | Prelazak na glavne kartice (Početna, Pretraživanje, Audio, Video, Plejliste, Preuzimanja, Plejer, Omiljeni, Istorija) |
-| `Ctrl+P` | Kartica ugrađenog Plejera |
-| `Ctrl+,` | Kartica Podešavanja |
-| `Ctrl+U` | Kartica Ažuriranja |
-| `Ctrl+Shift+N` | Kartica Šta je novo i izmenjeno |
-| `Ctrl+0` | Kartica Statistika preuzimanja |
-| `F1` | Pomoć i informacije o programu |
-| `Ctrl+F` | Direktan fokus na polje za pretraživanje |
-| `Ctrl+Space` | Plejer: Pusti / Pauziraj |
-| `Ctrl+Gore` / `Ctrl+Dole` | Plejer: Pojačaj / Smanji jačinu zvuka (±5%) |
-| `Ctrl+M` | Plejer: Utišaj / Uključi zvuk |
-| `Alt+A` | Prihvatanje licence (`I Agree`) u prozoru licence i instalaciji |
+- **Automatsko prepoznavanje izvora prema URL adresi i više namenskih mehanizama preuzimanja:**
+  - **YouTube (postojeći sistem u potpunosti sačuvan):** YouTube video zapisi, Shorts, Clip, Plejliste, Kanali, progresivna reprodukcija u plejeru i samooporavak `yt-dlp` komponente ostaju nepromenjeni.
+  - **Višeplatformski ekstraktor (`yt-dlp` profili):** SoundCloud, Vimeo, Dailymotion, TikTok, Instagram, Facebook, X (Twitter), Twitch, Reddit, Bandcamp (pesme i albumi), Mixcloud, Rumble, Odysee, Bilibili, VK, OK.ru, Internet Archive, BBC, TED, ARTE, RTS/RTV i 1000+ javnih sajtova bez DRM zaštite.
+  - **Direktni HTTP mehanizam (bez `yt-dlp`):** Direktne veze ka audio i video datotekama (`.mp3`, `.m4a`, `.flac`, `.wav`, `.ogg`, `.opus`, `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`) sa podrškom za nastavak preuzimanja (`Range`) i opcionom FFmpeg konverzijom.
+  - **FFmpeg Stream mehanizam:** Javni HLS (`.m3u8`) i DASH (`.mpd`) tokovi.
+  - **Podcast / RSS Feed mehanizam:** Ugrađeni XML parser RSS/Atom podkast fidova sa prikazom epizoda, trajanja, veličine i direktnim preuzimanjem ili reprodukcijom.
+  - **Iskrena DRM detekcija:** Servisi sa DRM zaštitom (Netflix, Spotify, Disney+, Max, Prime Video, Apple TV+, TIDAL, Deezer i sl.) jasno se prepoznaju i korisnik dobija tačno obaveštenje da nisu podržani.
+- **Pregled pronađenog sadržaja pre preuzimanja:** Prikaz naslova, autora, prepoznatog izvora, izabranog mehanizma, trajanja, veličine, formata i liste stavki/epizoda pre pokretanja preuzimanja.
+- **Potpuno sređena kartica Novosti (Šta je novo):** Prikazuje isključivo izmene aktuelne i prethodnih verzija uz pretragu i kopiranje teksta (bez biografije autora, politike privatnosti i linkova za preuzimanje).
+- **Sređena kartica O aplikaciji:** Informacije o autoru, biografija, kontakt, obaveštenje o privatnosti, licenca i pristupačnost uredno su prebačeni u karticu O aplikaciji.
+- **Potpuna usklađenost na Windows i Android platformama** sa 20 jezika (engleski podrazumevani), 10 audio i 10 video formata i pristupačnošću za NVDA, JAWS, Narrator i TalkBack.
 
 ---
 

@@ -321,28 +321,28 @@ public class CoreTests
     }
 
     [Fact]
-    public void UpdateCheckService_HandlesVersion46AndBothSetupAndPortableUpdaters()
+    public void UpdateCheckService_HandlesVersion50AndBothSetupAndPortableUpdaters()
     {
-        Assert.Equal("4.6", UpdateCheckService.CurrentAppVersion);
-        Assert.True(UpdateCheckService.CompareVersions("4.7", "4.6") > 0);
-        Assert.Equal(0, UpdateCheckService.CompareVersions("v4.6", "4.6.0.0"));
+        Assert.Equal("5.0", UpdateCheckService.CurrentAppVersion);
+        Assert.True(UpdateCheckService.CompareVersions("5.1", "5.0") > 0);
+        Assert.Equal(0, UpdateCheckService.CompareVersions("v5.0", "5.0.0.0"));
 
         var sampleJson = """
             {
-              "tag_name": "v4.7",
-              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v4.7",
-              "body": "New version 4.7",
+              "tag_name": "v5.1",
+              "html_url": "https://github.com/daretadija-code/Dare-Media-Downloader/releases/tag/v5.1",
+              "body": "New version 5.1",
               "published_at": "2026-12-28T10:00:00Z",
               "assets": [
-                { "name": "Dare Media Downloader 4.7 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
-                { "name": "Dare Media Downloader 4.7 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
+                { "name": "Dare Media Downloader 5.1 Setup.exe", "browser_download_url": "https://example.com/setup.exe" },
+                { "name": "Dare Media Downloader 5.1 Portable.zip", "browser_download_url": "https://example.com/portable.zip" }
               ]
             }
             """;
 
-        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "4.6");
+        var info = UpdateCheckService.ParseGitHubReleaseJson(sampleJson, "5.0");
         Assert.True(info.IsUpdateAvailable);
-        Assert.Equal("4.7", info.LatestVersion);
+        Assert.Equal("5.1", info.LatestVersion);
         Assert.Contains("Setup.exe", info.ExeAssetFileName);
         Assert.Contains("Portable.zip", info.PortableZipFileName);
 
@@ -352,16 +352,159 @@ public class CoreTests
     }
 
     [Fact]
-    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion46AndCopyAllText()
+    public void ChangelogService_ParsesReleasesJsonAndHasBundledVersion50AndSanitizesWhatsNew()
     {
         var bundled = ChangelogService.GetBundledFallback();
-        Assert.True(bundled.Count >= 8);
-        Assert.Equal("4.6", bundled[0].Version);
+        Assert.True(bundled.Count >= 9);
+        Assert.Equal("5.0", bundled[0].Version);
         Assert.True(bundled[0].IsLatest);
 
         var complete = DareMediaDownloader.Views.OptionsWindow.BuildCompleteChangelogText(bundled);
+        Assert.Contains("Dare Media Downloader 5.0", complete);
         Assert.Contains("Dare Media Downloader 4.6", complete);
-        Assert.Contains("Dare Media Downloader 4.5", complete);
+
+        // Verify What's New sanitizer strips author bio, privacy policy, download links, and SHA-256
+        var dirtyBody = """
+            # Dare Media Downloader 5.0
+
+            **Autor:** Darko Tadić (`dare.tadija@gmail.com` | https://t.me/Dare988)
+
+            ## Preuzimanje / Download
+            - [Setup EXE](https://github.com/daretadija-code/Dare-Media-Downloader/releases/download/v5.0/setup.exe)
+
+            ## Šta je novo u verziji 5.0
+            - Automatsko prepoznavanje izvora prema URL adresi.
+            - Pregled sadržaja pre preuzimanja.
+
+            ## Politika privatnosti
+            Aplikacija ne prikuplja lične podatke.
+
+            ## SHA-256 kontrolni zbir
+            ```text
+            e1d6ba23317e621e0a8268a459a0e763a641bc0d85abcdef0123456789abcdef  setup.exe
+            ```
+            """;
+
+        var clean = ChangelogService.SanitizeReleaseNotesBody(dirtyBody);
+        Assert.Contains("Automatsko prepoznavanje izvora", clean);
+        Assert.Contains("Pregled sadržaja pre preuzimanja", clean);
+        Assert.DoesNotContain("Darko Tadić", clean);
+        Assert.DoesNotContain("dare.tadija@gmail.com", clean);
+        Assert.DoesNotContain("releases/download", clean);
+        Assert.DoesNotContain("Politika privatnosti", clean);
+        Assert.DoesNotContain("e1d6ba23317e621e", clean);
+    }
+
+    [Fact]
+    public void MediaSourceDetector_PreservesYouTubeRoutesMultiSiteAndFlagsDrmHonestly()
+    {
+        // Existing YouTube engine strictly preserved
+        var yt = MediaSourceDetector.Detect("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        Assert.Equal(DownloadEngineType.YouTubeExisting, yt.Engine);
+        Assert.Equal("YouTube", yt.PlatformName);
+        Assert.True(yt.IsSupported);
+
+        var ytShort = MediaSourceDetector.Detect("https://www.youtube.com/shorts/abc12345678");
+        Assert.Equal(DownloadEngineType.YouTubeExisting, ytShort.Engine);
+        Assert.Equal(UrlContentType.YouTubeShort, ytShort.LegacyUrlType);
+
+        // Multi-site platforms route to dedicated YtDlpMultiSite engine
+        Assert.Equal("SoundCloud", MediaSourceDetector.Detect("https://soundcloud.com/artist/track").PlatformName);
+        Assert.Equal(DownloadEngineType.YtDlpMultiSite, MediaSourceDetector.Detect("https://www.tiktok.com/@user/video/123").Engine);
+        Assert.Equal("Instagram", MediaSourceDetector.Detect("https://www.instagram.com/reel/abc123/").PlatformName);
+        Assert.Equal("Facebook", MediaSourceDetector.Detect("https://fb.watch/abc123/").PlatformName);
+        Assert.Equal("X (Twitter)", MediaSourceDetector.Detect("https://x.com/user/status/123").PlatformName);
+        Assert.Equal("Vimeo", MediaSourceDetector.Detect("https://vimeo.com/123456789").PlatformName);
+        Assert.Equal("Twitch", MediaSourceDetector.Detect("https://clips.twitch.tv/FunClip").PlatformName);
+        Assert.Equal("Reddit", MediaSourceDetector.Detect("https://www.reddit.com/r/videos/comments/abc/test/").PlatformName);
+        Assert.Equal("Bandcamp", MediaSourceDetector.Detect("https://artist.bandcamp.com/album/demo").PlatformName);
+
+        // Dedicated non-yt-dlp engines
+        Assert.Equal(DownloadEngineType.DirectMediaHttp, MediaSourceDetector.Detect("https://example.com/audio/episode01.mp3").Engine);
+        Assert.Equal(DownloadEngineType.DirectMediaHttp, MediaSourceDetector.Detect("https://example.com/video/clip.mp4").Engine);
+        Assert.Equal(DownloadEngineType.HlsDashStream, MediaSourceDetector.Detect("https://cdn.example.com/live/master.m3u8").Engine);
+        Assert.Equal(DownloadEngineType.HlsDashStream, MediaSourceDetector.Detect("https://cdn.example.com/vod/manifest.mpd").Engine);
+        Assert.Equal(DownloadEngineType.PodcastRssFeed, MediaSourceDetector.Detect("https://feeds.example.com/podcast.rss").Engine);
+
+        // Honest DRM blocking
+        var netflix = MediaSourceDetector.Detect("https://www.netflix.com/watch/12345");
+        Assert.Equal(DownloadEngineType.UnsupportedDrm, netflix.Engine);
+        Assert.False(netflix.IsSupported);
+        Assert.Contains("DRM", netflix.Note);
+
+        var spotify = MediaSourceDetector.Detect("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT");
+        Assert.Equal(DownloadEngineType.UnsupportedDrm, spotify.Engine);
+        Assert.False(spotify.IsSupported);
+    }
+
+    [Fact]
+    public void MultiSourceDownloadService_ParsesPodcastRssXmlCorrectly()
+    {
+        var xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+              <channel>
+                <title>Tech Accessibility Podcast</title>
+                <itunes:author>Dare Audio</itunes:author>
+                <description><![CDATA[<p>Accessible tech weekly show.</p>]]></description>
+                <item>
+                  <title>Episode 1: Screen Readers</title>
+                  <guid>ep-1</guid>
+                  <itunes:duration>1805</itunes:duration>
+                  <enclosure url="https://cdn.example.com/ep1.mp3" length="15728640" type="audio/mpeg" />
+                </item>
+                <item>
+                  <title>Episode 2: Multi-Source Media</title>
+                  <guid>ep-2</guid>
+                  <itunes:duration>42:10</itunes:duration>
+                  <enclosure url="https://cdn.example.com/ep2.mp3" length="20971520" type="audio/mpeg" />
+                </item>
+              </channel>
+            </rss>
+            """;
+
+        var detected = MediaSourceDetector.Detect("https://feeds.example.com/tech.rss");
+        var preview = MultiSourceDownloadService.ParsePodcastRssXml(xml, detected);
+
+        Assert.Equal("Tech Accessibility Podcast", preview.Title);
+        Assert.Equal("Dare Audio", preview.Author);
+        Assert.True(preview.IsCollection);
+        Assert.Equal(2, preview.ItemCount);
+        Assert.Equal("Episode 1: Screen Readers", preview.Items[0].Title);
+        Assert.Equal("https://cdn.example.com/ep1.mp3", preview.Items[0].Url);
+        Assert.Equal("30:05", preview.Items[0].DurationDisplay);
+        Assert.Equal("15 MB", preview.Items[0].FileSizeEstimate);
+        Assert.Equal("42:10", preview.Items[1].DurationDisplay);
+    }
+
+    [Fact]
+    public void YtDlpService_KeepsYouTubeArgsAndAppliesSeparateMultiSiteArgs()
+    {
+        var ytItem = new DownloadItem
+        {
+            Title = "YT Song",
+            Url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            Kind = MediaDownloadKind.Audio,
+            Format = "mp3",
+            Quality = "192K",
+            TargetDirectory = @"C:\Downloads"
+        };
+        var ytArgs = YtDlpService.BuildDownloadArguments(ytItem, null, null);
+        Assert.Contains("youtube:player_client=android_vr,tv,web_embedded", ytArgs);
+
+        var vimeoDet = MediaSourceDetector.Detect("https://vimeo.com/123456789");
+        var vimeoItem = new DownloadItem
+        {
+            Title = "Vimeo Clip",
+            Url = vimeoDet.NormalizedUrl,
+            Kind = MediaDownloadKind.Video,
+            Format = "mp4",
+            Quality = "1080p",
+            TargetDirectory = @"C:\Downloads"
+        };
+        var vimeoArgs = YtDlpService.BuildDownloadArguments(vimeoItem, null, null, vimeoDet.EffectiveExtraArgs);
+        Assert.DoesNotContain("youtube:player_client=android_vr,tv,web_embedded", vimeoArgs);
+        Assert.Contains("Referer:https://vimeo.com/", vimeoArgs);
     }
 
     [Fact]

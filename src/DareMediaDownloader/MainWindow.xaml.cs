@@ -384,8 +384,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private void UrlPreviewBtn_Click(object sender, RoutedEventArgs e) => _ = _viewModel.InspectCurrentUrlPreviewAsync(announceResult: true);
+
+    private void UrlPreviewChooseItems_Click(object sender, RoutedEventArgs e)
+    {
+        var preview = _viewModel.CurrentUrlPreview;
+        if (preview == null || preview.Items.Count == 0) return;
+        OpenMultipleSelectionDialog($"{_viewModel.Loc["BtnPreviewChooseItems"]} — {preview.Title}", preview.Items, preview.Title);
+    }
+
     private void UrlOptionsBtn_Click(object sender, RoutedEventArgs e) => OpenUrlContextMenu(UrlOptionsBtn);
-    private void UrlPlayNow_Click(object sender, RoutedEventArgs e) => _ = PlayWithOptionalQualityPromptAsync(_viewModel.QuickInput, _viewModel.QuickInput);
+    private void UrlPlayNow_Click(object sender, RoutedEventArgs e)
+    {
+        var preview = _viewModel.CurrentUrlPreview;
+        if (preview?.Source.Engine == DownloadEngineType.PodcastRssFeed && preview.Items.Count > 0)
+        {
+            var firstEp = preview.Items[0];
+            _ = PlayWithOptionalQualityPromptAsync(firstEp.Url, firstEp.Title);
+            return;
+        }
+        _ = PlayWithOptionalQualityPromptAsync(_viewModel.QuickInput, preview?.Title ?? _viewModel.QuickInput);
+    }
     private void UrlDownloadNow_Click(object sender, RoutedEventArgs e) => _ = DownloadUrlDirectAsync(_viewModel.QuickInput);
     private void UrlClear_Click(object sender, RoutedEventArgs e)
     {
@@ -397,39 +416,79 @@ public partial class MainWindow : Window
     private void OpenUrlContextMenu(UIElement target)
     {
         var url = _viewModel.QuickInput.Trim();
-        var type = YtDlpService.DetectUrlType(url);
-        if (type == UrlContentType.Invalid)
+        var detected = MediaSourceDetector.Detect(url);
+        if (detected.Engine == DownloadEngineType.Invalid)
         {
             _announcer.Announce(_viewModel.Loc["ErrorInvalidUrl"], force: true);
             return;
         }
+        if (detected.Engine == DownloadEngineType.UnsupportedDrm)
+        {
+            MessageBox.Show(this, detected.Note, detected.PlatformName, MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
 
-        var cm = BuildDynamicMediaContextMenu(url, url, type, includeMultipleSearch: false, includeRemoveFav: false);
+        var preview = _viewModel.CurrentUrlPreview;
+        var title = preview != null && string.Equals(preview.Source.NormalizedUrl, detected.NormalizedUrl, StringComparison.OrdinalIgnoreCase)
+            ? preview.Title
+            : url;
+        var cm = BuildDynamicMediaContextMenu(url, title, detected.LegacyUrlType, includeMultipleSearch: false, includeRemoveFav: false,
+            author: preview?.Author ?? "", duration: preview?.DurationDisplay ?? "-", source: detected.PlatformName);
         AccessibleContextMenuHelper.OpenAccessible(cm, target);
     }
 
     private async Task DownloadUrlDirectAsync(string url)
     {
-        var type = YtDlpService.DetectUrlType(url);
-        if (type == UrlContentType.Invalid)
+        var detected = MediaSourceDetector.Detect(url);
+        if (detected.Engine == DownloadEngineType.Invalid)
         {
             _announcer.Announce(_viewModel.Loc["ErrorInvalidUrl"], force: true);
             return;
         }
-        if (type is UrlContentType.YouTubeVideo or UrlContentType.YouTubeShort)
+        if (detected.Engine == DownloadEngineType.UnsupportedDrm)
         {
-            var info = await _viewModel.YtDlpService.GetDetailedInfoAsync(url, _viewModel.Settings.CookiesFilePath, 1);
-            if (info?.IsLive == true)
+            MessageBox.Show(this, detected.Note, detected.PlatformName, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var type = detected.LegacyUrlType;
+        if (detected.Engine == DownloadEngineType.YouTubeExisting)
+        {
+            // Existing YouTube flow preserved untouched!
+            if (type is UrlContentType.YouTubeVideo or UrlContentType.YouTubeShort)
             {
-                MessageBox.Show(this, _viewModel.Loc["ErrorLiveStreamBlocked"], _viewModel.Loc["AppTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                var info = await _viewModel.YtDlpService.GetDetailedInfoAsync(url, _viewModel.Settings.CookiesFilePath, 1);
+                if (info?.IsLive == true)
+                {
+                    MessageBox.Show(this, _viewModel.Loc["ErrorLiveStreamBlocked"], _viewModel.Loc["AppTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                _viewModel.EnqueueWithTcaOptions(url, info?.Title ?? url, info?.Author ?? "", "YouTube");
             }
-            _viewModel.EnqueueWithTcaOptions(url, info?.Title ?? url, info?.Author ?? "");
+            else
+            {
+                _viewModel.EnqueueWithTcaOptions(url, url, source: "YouTube", isPlaylist: type == UrlContentType.YouTubePlaylist, isChannel: type == UrlContentType.YouTubeChannel);
+            }
+            return;
         }
-        else
+
+        // Non-YouTube multi-source flow: use existing preview or quickly inspect title before queueing
+        var preview = _viewModel.CurrentUrlPreview;
+        if (preview == null || !string.Equals(preview.Source.NormalizedUrl, detected.NormalizedUrl, StringComparison.OrdinalIgnoreCase))
         {
-            _viewModel.EnqueueWithTcaOptions(url, url, isPlaylist: type == UrlContentType.YouTubePlaylist, isChannel: type == UrlContentType.YouTubeChannel);
+            preview = await _viewModel.InspectCurrentUrlPreviewAsync(announceResult: false);
         }
+        if (preview?.IsLive == true)
+        {
+            MessageBox.Show(this, _viewModel.Loc["ErrorLiveStreamBlocked"], _viewModel.Loc["AppTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        _viewModel.EnqueueWithTcaOptions(
+            url,
+            preview?.Title ?? url,
+            preview?.Author ?? "",
+            detected.PlatformName,
+            isPlaylist: preview?.IsCollection == true && detected.Engine != DownloadEngineType.PodcastRssFeed);
     }
 
     private void BrowseCustomFolder_Click(object sender, RoutedEventArgs e)
@@ -969,10 +1028,36 @@ public partial class MainWindow : Window
         }
         else
         {
-            cm.Items.Add(MakeMenuItem(loc["CtxDownloadWithFormat"], () => _viewModel.EnqueueWithTcaOptions(url, title, author, source)));
-            cm.Items.Add(MakeMenuItem(loc["CtxDownloadOriginal"], () => _viewModel.EnqueueWithTcaOptions(url, title, author, source, forceOriginal: true)));
-            cm.Items.Add(MakeMenuItem(loc["CtxCustomDownload"], () => _ = OpenFormatViewerAsync(url, title)));
+            var detected = MediaSourceDetector.Detect(url);
+            cm.Items.Add(MakeMenuItem(loc["BtnPreviewContent"], () => _ = _viewModel.InspectCurrentUrlPreviewAsync(announceResult: true)));
             cm.Items.Add(MakeMenuItem(loc["CtxPlayNow"], () => _ = PlayWithOptionalQualityPromptAsync(url, title)));
+            cm.Items.Add(MakeMenuItem(loc["CtxDownloadWithFormat"], () => _viewModel.EnqueueWithTcaOptions(url, title, author, detected.PlatformName)));
+            cm.Items.Add(MakeMenuItem(loc["CtxDownloadOriginal"], () => _viewModel.EnqueueWithTcaOptions(url, title, author, detected.PlatformName, forceOriginal: true)));
+
+            var audioSub = new MenuItem { Header = loc["CtxAudioSubmenu"] };
+            AutomationProperties.SetName(audioSub, loc["CtxAudioSubmenu"].Replace("_", ""));
+            foreach (var fmt in SupportedFormatOptions.ContextAudioFormats)
+            {
+                var captured = fmt;
+                audioSub.Items.Add(MakeMenuItem(captured.EffectiveMenuHeader, () =>
+                    _viewModel.EnqueueWithExplicitFormat(url, title, MediaDownloadKind.Audio, captured.Format, captured.Quality, author, detected.PlatformName)));
+            }
+            cm.Items.Add(audioSub);
+
+            var videoSub = new MenuItem { Header = loc["CtxVideoSubmenu"] };
+            AutomationProperties.SetName(videoSub, loc["CtxVideoSubmenu"].Replace("_", ""));
+            foreach (var fmt in SupportedFormatOptions.VideoFormats)
+            {
+                var captured = fmt;
+                videoSub.Items.Add(MakeMenuItem(captured.EffectiveMenuHeader, () =>
+                    _viewModel.EnqueueWithExplicitFormat(url, title, MediaDownloadKind.Video, captured.Id, _viewModel.Settings.DefaultVideoResolution, author, detected.PlatformName)));
+            }
+            cm.Items.Add(videoSub);
+
+            if (detected.Engine == DownloadEngineType.YtDlpMultiSite)
+                cm.Items.Add(MakeMenuItem(loc["CtxCustomDownload"], () => _ = OpenFormatViewerAsync(url, title)));
+            if (detected.Engine == DownloadEngineType.PodcastRssFeed)
+                cm.Items.Add(MakeMenuItem(loc["CtxDownloadEntirePlaylist"], () => _viewModel.EnqueueWithTcaOptions(url, title, author, detected.PlatformName, isPlaylist: true)));
         }
 
         cm.Items.Add(new Separator());

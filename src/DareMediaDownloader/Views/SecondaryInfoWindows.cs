@@ -159,23 +159,31 @@ public static class SecondaryInfoWindows
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var list = new ListBox { ItemsSource = vm.ChangelogEntries, DisplayMemberPath = nameof(ChangelogEntry.Version), Margin = new Thickness(0, 0, 12, 12) };
-        var body = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 12) };
+        var list = new ListBox { ItemsSource = vm.ChangelogEntries, DisplayMemberPath = nameof(ChangelogEntry.Title), Margin = new Thickness(0, 0, 12, 12) };
+        var body = new TextBox { IsReadOnly = true, IsReadOnlyCaretVisible = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 12) };
         list.SelectionChanged += (_, _) =>
         {
             if (list.SelectedItem is ChangelogEntry e)
-                body.Text = $"{e.Title} ({e.TagName})\n\n{e.Body}";
+                body.Text = OptionsWindow.FormatSingleChangelogEntry(e);
         };
         Grid.SetColumn(list, 0);
         Grid.SetColumn(body, 1);
 
-        var closeBtn = new Button { Content = loc["BtnClose"], IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 100 };
-        Grid.SetRow(closeBtn, 1);
-        Grid.SetColumnSpan(closeBtn, 2);
+        var btns = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        var copyCurr = new Button { Content = loc["WhatsNewBtnCopyCurrent"], Margin = new Thickness(0, 0, 8, 0) };
+        copyCurr.Click += (_, _) => { if (!string.IsNullOrWhiteSpace(body.Text)) Clipboard.SetText(body.Text); };
+        var copyAll = new Button { Content = loc["WhatsNewBtnCopyAll"], Margin = new Thickness(0, 0, 8, 0) };
+        copyAll.Click += (_, _) => Clipboard.SetText(OptionsWindow.BuildCompleteChangelogText(vm.ChangelogEntries));
+        var closeBtn = new Button { Content = loc["BtnClose"], IsCancel = true, MinWidth = 100 };
+        btns.Children.Add(copyCurr);
+        btns.Children.Add(copyAll);
+        btns.Children.Add(closeBtn);
+        Grid.SetRow(btns, 1);
+        Grid.SetColumnSpan(btns, 2);
 
         grid.Children.Add(list);
         grid.Children.Add(body);
-        grid.Children.Add(closeBtn);
+        grid.Children.Add(btns);
         win.Content = grid;
         win.Loaded += (_, _) => { if (vm.ChangelogEntries.Count > 0) list.SelectedIndex = 0; list.Focus(); };
         win.ShowDialog();
@@ -200,8 +208,15 @@ public static class SecondaryInfoWindows
     {
         var loc = vm.Loc;
         var text =
-            $"{loc["AppTitle"]} 4.4 — {loc["TabHelp"]}\n" +
+            $"{loc["AppTitle"]} — {loc["TabHelp"]}\n" +
             "==================================================\n\n" +
+            "MULTI-SOURCE ENGINES (v5.0):\n" +
+            "  • YouTube: Preserved existing engine (Video, Shorts, Clip, Playlist, Channel, Auto-Recovery)\n" +
+            "  • Multi-Site Extractor (yt-dlp): SoundCloud, Vimeo, Dailymotion, TikTok, Instagram, Facebook, X, Twitch, Reddit, Bandcamp, Mixcloud, Rumble, Odysee, Bilibili, VK, OK.ru, BBC, TED, ARTE, Internet Archive & 1000+ public sites\n" +
+            "  • Direct HTTP Engine: Direct .mp3/.m4a/.flac/.wav/.mp4/.mkv/.webm links with Range resume\n" +
+            "  • FFmpeg Stream Engine: Public HLS (.m3u8) & DASH (.mpd) manifests\n" +
+            "  • Podcast / RSS Feed Engine: Native RSS/Atom episode preview & direct download\n" +
+            "  • Honest DRM Notice: DRM-protected platforms (Netflix, Spotify, Disney+, etc.) are not supported\n\n" +
             "TABS:\n" +
             "  Alt+1  URL Tab (Paste YouTube Video, Shorts, Clip, Playlist, Channel, or any supported URL)\n" +
             "  Alt+2  Search Tab (Search Videos, Playlists, Channels, SoundCloud; 10–500 results)\n" +
@@ -244,10 +259,12 @@ public static class SecondaryInfoWindows
         var loc = vm.Loc;
         var text =
             $"Dare Media Downloader {vm.AppVersion}\n" +
-            $"Edition: {vm.EditionModeDisplay}\n" +
-            $"Author: Darko Tadić\n" +
-            $"Email: {UpdateCheckService.AuthorEmail}\n" +
-            $"Telegram: {UpdateCheckService.AuthorTelegramUrl}\n" +
+            $"Edition: {vm.EditionModeDisplay}\n\n" +
+            $"{loc["AboutAuthorSectionTitle"]}\n" +
+            $"{loc["HelpAuthorInfo"]}\n" +
+            $"{loc["HelpAuthorBio"]}\n\n" +
+            $"{loc["AboutPrivacyTitle"]}\n" +
+            $"{loc["AboutPrivacyBody"]}\n\n" +
             $"GitHub: {UpdateCheckService.RepositoryHtmlUrl}\n" +
             $"License: GNU GPL-3.0-only\n\n" +
             $"yt-dlp: {vm.YtDlpVersion}\n" +

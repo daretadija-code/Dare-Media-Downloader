@@ -13,6 +13,12 @@ public sealed partial class MainViewModel
 {
     private readonly SoundFeedbackService _sound;
     private readonly FfmpegConversionService _ffmpegService;
+    private readonly MultiSourceDownloadService _multiSource;
+
+    private SourceDetectionResult _detectedUrlSource = MediaSourceDetector.Detect(null);
+    private MediaContentPreview? _currentUrlPreview;
+    private bool _isInspectingUrlPreview;
+    private CancellationTokenSource? _urlPreviewCts;
 
     private UnifiedFormatOption _tcaSelectedFormat = SupportedFormatOptions.UnifiedFormats[0];
     private string _tcaSelectedAudioBitrate = "192";
@@ -25,7 +31,135 @@ public sealed partial class MainViewModel
 
     public SoundFeedbackService SoundService => _sound;
     public FfmpegConversionService FfmpegService => _ffmpegService;
+    public MultiSourceDownloadService MultiSourceService => _multiSource;
     public YtDlpService YtDlpService => _ytDlp;
+
+    public SourceDetectionResult DetectedUrlSource => _detectedUrlSource;
+    public bool HasDetectedUrl => _detectedUrlSource.Engine != DownloadEngineType.Invalid;
+    public bool IsDetectedUrlUnsupportedDrm => _detectedUrlSource.Engine == DownloadEngineType.UnsupportedDrm;
+
+    public string DetectedSourceBanner => HasDetectedUrl
+        ? _detectedUrlSource.SummaryBanner
+        : Loc["UrlSourceHintIdle"];
+
+    public MediaContentPreview? CurrentUrlPreview
+    {
+        get => _currentUrlPreview;
+        private set
+        {
+            if (SetProperty(ref _currentUrlPreview, value))
+            {
+                OnPropertyChanged(nameof(HasUrlPreview));
+                OnPropertyChanged(nameof(UrlPreviewHeader));
+                OnPropertyChanged(nameof(UrlPreviewDetails));
+                OnPropertyChanged(nameof(UrlPreviewWarning));
+                OnPropertyChanged(nameof(HasUrlPreviewWarning));
+                OnPropertyChanged(nameof(UrlPreviewHasItems));
+                OnPropertyChanged(nameof(UrlPreviewAccessibleSummary));
+            }
+        }
+    }
+
+    public bool IsInspectingUrlPreview
+    {
+        get => _isInspectingUrlPreview;
+        private set
+        {
+            if (SetProperty(ref _isInspectingUrlPreview, value))
+                OnPropertyChanged(nameof(UrlPreviewStatusText));
+        }
+    }
+
+    public bool HasUrlPreview => _currentUrlPreview != null;
+    public bool UrlPreviewHasItems => _currentUrlPreview?.Items.Count > 0;
+    public bool HasUrlPreviewWarning => !string.IsNullOrWhiteSpace(_currentUrlPreview?.WarningMessage);
+    public string UrlPreviewStatusText => IsInspectingUrlPreview ? Loc["StatusInspecting"] : string.Empty;
+    public string UrlPreviewHeader => _currentUrlPreview == null
+        ? string.Empty
+        : $"{_currentUrlPreview.Title} [{_currentUrlPreview.Source.PlatformName}]";
+
+    public string UrlPreviewDetails
+    {
+        get
+        {
+            var p = _currentUrlPreview;
+            if (p == null) return string.Empty;
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(p.Author)) parts.Add(p.Author);
+            if (p.IsCollection && p.ItemCount > 0) parts.Add($"{p.ItemCount} items");
+            else if (!string.IsNullOrWhiteSpace(p.DurationDisplay) && p.DurationDisplay != "-") parts.Add(p.DurationDisplay);
+            if (!string.IsNullOrWhiteSpace(p.FileSizeDisplay) && p.FileSizeDisplay != "-") parts.Add(p.FileSizeDisplay);
+            if (!string.IsNullOrWhiteSpace(p.FormatSummary)) parts.Add(p.FormatSummary);
+            if (!string.IsNullOrWhiteSpace(p.Source.EngineDisplayName)) parts.Add(p.Source.EngineDisplayName);
+            var line1 = string.Join(" • ", parts);
+            return string.IsNullOrWhiteSpace(p.DescriptionSnippet) ? line1 : $"{line1}\n{p.DescriptionSnippet}";
+        }
+    }
+
+    public string UrlPreviewWarning => _currentUrlPreview?.WarningMessage ?? string.Empty;
+    public string UrlPreviewAccessibleSummary => _currentUrlPreview?.AccessibleSummary ?? DetectedSourceBanner;
+
+    private void OnQuickInputChanged(string value)
+    {
+        _detectedUrlSource = MediaSourceDetector.Detect(value);
+        OnPropertyChanged(nameof(DetectedUrlSource));
+        OnPropertyChanged(nameof(HasDetectedUrl));
+        OnPropertyChanged(nameof(IsDetectedUrlUnsupportedDrm));
+        OnPropertyChanged(nameof(DetectedSourceBanner));
+
+        if (!string.Equals(_currentUrlPreview?.Source.NormalizedUrl, _detectedUrlSource.NormalizedUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            CurrentUrlPreview = null;
+        }
+
+        _urlPreviewCts?.Cancel();
+        if (_detectedUrlSource.Engine == DownloadEngineType.UnsupportedDrm)
+        {
+            CurrentUrlPreview = new MediaContentPreview
+            {
+                Source = _detectedUrlSource,
+                Title = _detectedUrlSource.PlatformName,
+                ContentType = "DRM Protected",
+                WarningMessage = _detectedUrlSource.Note
+            };
+        }
+    }
+
+    public async Task<MediaContentPreview?> InspectCurrentUrlPreviewAsync(bool announceResult = true)
+    {
+        var url = QuickInput.Trim();
+        var detected = MediaSourceDetector.Detect(url);
+        if (detected.Engine == DownloadEngineType.Invalid)
+        {
+            if (announceResult) AnnounceAndSetStatus(Loc["ErrorInvalidUrl"]);
+            return null;
+        }
+
+        _urlPreviewCts?.Cancel();
+        _urlPreviewCts = new CancellationTokenSource();
+        var ct = _urlPreviewCts.Token;
+
+        IsInspectingUrlPreview = true;
+        if (announceResult) AnnounceAndSetStatus($"{Loc["StatusInspecting"]} ({detected.PlatformName})");
+        try
+        {
+            var preview = await _multiSource.InspectContentPreviewAsync(url, _settings.CookiesFilePath, _settings.ExtractionTimeoutMinutes, ct);
+            if (ct.IsCancellationRequested) return null;
+            CurrentUrlPreview = preview;
+            if (announceResult)
+                AnnounceAndSetStatus(preview.AccessibleSummary);
+            return preview;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested)
+                IsInspectingUrlPreview = false;
+        }
+    }
     public DatabaseService Database => _database;
     public AppSettings Settings => _settings;
     public DownloadManagerService DownloadManager => _downloadManager;
@@ -250,12 +384,18 @@ public sealed partial class MainViewModel
                 targetDir = Path.Combine(targetDir, safeSub);
         }
 
+        var detected = MediaSourceDetector.Detect(url);
+        var resolvedSource = string.IsNullOrWhiteSpace(source) || source == "YouTube"
+            ? (detected.Engine == DownloadEngineType.Invalid ? source : detected.PlatformName)
+            : source;
+
         var item = new DownloadItem
         {
             Title = string.IsNullOrWhiteSpace(title) ? url : title,
             Author = author,
             Url = url.Trim(),
-            Source = source,
+            Source = resolvedSource,
+            EngineName = detected.EngineDisplayName,
             Kind = fmtOpt.Kind,
             Format = fmtOpt.Format,
             Quality = fmtOpt.Kind == MediaDownloadKind.Audio ? $"{TcaSelectedAudioBitrate}K" : TcaSelectedVideoResolution.Id,
@@ -367,9 +507,29 @@ public sealed partial class MainViewModel
     public async Task PlayUrlWithQualityAsync(string url, string title, string qualityTier = "best")
     {
         if (string.IsNullOrWhiteSpace(url)) return;
+        var detected = MediaSourceDetector.Detect(url);
+        if (detected.Engine == DownloadEngineType.UnsupportedDrm)
+        {
+            AnnounceAndSetStatus(detected.Note);
+            return;
+        }
         if (YtDlpService.DetectUrlType(url) == UrlContentType.YouTubeClip)
         {
             AnnounceAndSetStatus(Loc["ErrorClipCannotPlay"]);
+            return;
+        }
+
+        // Direct HTTP audio/video URLs play immediately without spawning yt-dlp
+        if (detected.Engine == DownloadEngineType.DirectMediaHttp)
+        {
+            PlayerCurrentTitle = string.IsNullOrWhiteSpace(title) ? url : title;
+            PlayerCurrentSource = url;
+            PlayerHasMedia = true;
+            PlayerIsPlaying = true;
+            PlayerStatusText = Loc["PlayerPlaying"];
+            PlayerLoadRequested?.Invoke(new Uri(url), PlayerCurrentTitle, true);
+            PlayerSpeedApplyRequested?.Invoke(PlayerSpeed);
+            AnnounceAndSetStatus($"{Loc["PlayerPlaying"]}: {PlayerCurrentTitle}");
             return;
         }
 
