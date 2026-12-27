@@ -126,7 +126,7 @@ public sealed partial class MainViewModel : ViewModelBase
     private string _ffmpegStatus = "...";
     private string _updateStatusText = string.Empty;
     private UpdateInfo? _latestUpdateInfo;
-    private string _latestCheckedVersionDisplay = "4.2";
+    private string _latestCheckedVersionDisplay = UpdateCheckService.CurrentAppVersion;
     private string _latestReleaseNotesDisplay = string.Empty;
     private bool _canApplyUpdate;
 
