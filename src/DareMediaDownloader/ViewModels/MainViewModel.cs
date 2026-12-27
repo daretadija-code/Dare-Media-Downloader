@@ -186,7 +186,15 @@ public sealed partial class MainViewModel : ViewModelBase
     public string StatusMessage { get => _statusMessage; set => SetProperty(ref _statusMessage, value); }
     public bool IsBusy { get => _isBusy; set => SetProperty(ref _isBusy, value); }
 
-    public string QuickInput { get => _quickInput; set => SetProperty(ref _quickInput, value); }
+    public string QuickInput
+    {
+        get => _quickInput;
+        set
+        {
+            if (SetProperty(ref _quickInput, value))
+                OnQuickInputChanged(value);
+        }
+    }
 
     public string SearchQuery { get => _searchQuery; set => SetProperty(ref _searchQuery, value); }
     public SearchScopeOption SelectedSearchScope { get => _selectedSearchScope; set => SetProperty(ref _selectedSearchScope, value); }
@@ -506,6 +514,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _announcer = announcer;
         _sound = new SoundFeedbackService(() => _settings);
         _ffmpegService = new FfmpegConversionService(_paths);
+        _multiSource = new MultiSourceDownloadService(_ytDlp, _ffmpegService);
         _updateChecker = new UpdateCheckService();
         _statsService = new GitHubStatsService(_database);
         _changelogService = new ChangelogService(_database);
@@ -534,7 +543,7 @@ public sealed partial class MainViewModel : ViewModelBase
         _playlistVideoFormat = _searchVideoFormat;
         _playlistVideoResolution = _searchVideoResolution;
 
-        _downloadManager = new DownloadManagerService(_ytDlp, _database, () => _settings, AnnounceAndSetStatus, _ytUpdater, _sound);
+        _downloadManager = new DownloadManagerService(_ytDlp, _database, () => _settings, AnnounceAndSetStatus, _ytUpdater, _sound, _multiSource);
         _downloadManager.HistoryUpdated += () => Application.Current?.Dispatcher.BeginInvoke(LoadHistory);
         _downloadManager.YtDlpVersionUpdated += ver => Application.Current?.Dispatcher.BeginInvoke(() =>
         {

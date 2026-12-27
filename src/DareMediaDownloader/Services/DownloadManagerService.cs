@@ -9,6 +9,7 @@ namespace DareMediaDownloader.Services;
 public sealed class DownloadManagerService
 {
     private readonly YtDlpService _ytDlp;
+    private readonly MultiSourceDownloadService? _multiSource;
     private readonly DatabaseService _database;
     private readonly YouTubeComponentUpdaterService? _ytUpdater;
     private readonly SoundFeedbackService? _sound;
@@ -34,9 +35,11 @@ public sealed class DownloadManagerService
         Func<AppSettings> settingsAccessor,
         Action<string> announce,
         YouTubeComponentUpdaterService? ytUpdater = null,
-        SoundFeedbackService? sound = null)
+        SoundFeedbackService? sound = null,
+        MultiSourceDownloadService? multiSource = null)
     {
         _ytDlp = ytDlp;
+        _multiSource = multiSource;
         _database = database;
         _settingsAccessor = settingsAccessor;
         _announce = announce;
@@ -204,37 +207,54 @@ public sealed class DownloadManagerService
                     CountsChanged?.Invoke();
                 });
                 var settings = _settingsAccessor();
+                var detected = MediaSourceDetector.Detect(item.Url);
+                RunOnUi(() => item.EngineName = detected.EngineDisplayName);
 
-                var ok = await _ytDlp.ExecuteDownloadAsync(
-                    item,
-                    settings.CookiesFilePath,
-                    updated => RunOnUi(() => { /* Properties notify via INotifyPropertyChanged */ }),
-                    cts.Token);
-
-                // Automatic self-healing recovery if YouTube download failed due to outdated yt-dlp
-                if (!ok && !cts.IsCancellationRequested &&
-                    settings.AutoUpdateYouTubeComponents &&
-                    _ytUpdater != null &&
-                    YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError(item.ErrorMessage, item.Url))
+                bool ok;
+                if (detected.Engine == DownloadEngineType.YouTubeExisting || _multiSource == null)
                 {
-                    _announce("Otkriven je problem sa YouTube komponentom (yt-dlp). Pokrećem bezbedno automatsko ažuriranje...");
-                    var recovery = await _ytUpdater.TryAutoRecoverAsync(_announce, cts.Token);
-                    if (recovery.Success && recovery.Updated && !cts.IsCancellationRequested)
-                    {
-                        YtDlpVersionUpdated?.Invoke(recovery.CurrentVersion);
-                        RunOnUi(() =>
-                        {
-                            item.ErrorMessage = string.Empty;
-                            item.Status = DownloadStatus.Downloading;
-                        });
-                        _announce($"YouTube komponenta ažurirana na {recovery.CurrentVersion}. Ponovo pokrećem preuzimanje: {item.Title}");
+                    // Preserve existing YouTube mechanism completely intact!
+                    ok = await _ytDlp.ExecuteDownloadAsync(
+                        item,
+                        settings.CookiesFilePath,
+                        updated => RunOnUi(() => { /* Properties notify via INotifyPropertyChanged */ }),
+                        cts.Token);
 
-                        ok = await _ytDlp.ExecuteDownloadAsync(
-                            item,
-                            settings.CookiesFilePath,
-                            updated => RunOnUi(() => { }),
-                            cts.Token);
+                    // Automatic self-healing recovery if YouTube download failed due to outdated yt-dlp
+                    if (!ok && !cts.IsCancellationRequested &&
+                        settings.AutoUpdateYouTubeComponents &&
+                        _ytUpdater != null &&
+                        YouTubeComponentUpdaterService.IsOutdatedYouTubeComponentError(item.ErrorMessage, item.Url))
+                    {
+                        _announce("Otkriven je problem sa YouTube komponentom (yt-dlp). Pokrećem bezbedno automatsko ažuriranje...");
+                        var recovery = await _ytUpdater.TryAutoRecoverAsync(_announce, cts.Token);
+                        if (recovery.Success && recovery.Updated && !cts.IsCancellationRequested)
+                        {
+                            YtDlpVersionUpdated?.Invoke(recovery.CurrentVersion);
+                            RunOnUi(() =>
+                            {
+                                item.ErrorMessage = string.Empty;
+                                item.Status = DownloadStatus.Downloading;
+                            });
+                            _announce($"YouTube komponenta ažurirana na {recovery.CurrentVersion}. Ponovo pokrećem preuzimanje: {item.Title}");
+
+                            ok = await _ytDlp.ExecuteDownloadAsync(
+                                item,
+                                settings.CookiesFilePath,
+                                updated => RunOnUi(() => { }),
+                                cts.Token);
+                        }
                     }
+                }
+                else
+                {
+                    // Route non-YouTube sources to their dedicated engines (Direct HTTP, HLS/DASH, Podcast RSS, Multi-Site yt-dlp, or honest DRM block)
+                    ok = await _multiSource.ExecuteNonYouTubeDownloadAsync(
+                        item,
+                        detected,
+                        settings.CookiesFilePath,
+                        updated => RunOnUi(() => { }),
+                        cts.Token);
                 }
 
                 if (cts.IsCancellationRequested)

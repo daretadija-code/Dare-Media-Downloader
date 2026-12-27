@@ -85,7 +85,12 @@
                            AutomationProperties.LiveSetting="Polite"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding YtDlpVersion, StringFormat='yt-dlp: {0} | v4.6'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}">
+                    <Run Text="yt-dlp: "/>
+                    <Run Text="{Binding YtDlpVersion, Mode=OneWay}"/>
+                    <Run Text=" | v"/>
+                    <Run Text="{Binding AppVersion, Mode=OneWay}"/>
+                </TextBlock>
             </StatusBarItem>
         </StatusBar>
 
@@ -183,12 +188,38 @@
                                  PreviewKeyDown="UrlInputBox_PreviewKeyDown"
                                  AutomationProperties.Name="{Binding Loc[TcaEnterUrl]}"/>
 
-                        <WrapPanel Margin="0,10,0,16">
-                            <Button x:Name="UrlOptionsBtn" Content="{Binding Loc[BtnUrlOptions]}" Click="UrlOptionsBtn_Click" Style="{StaticResource PrimaryButtonStyle}"/>
+                        <!-- Automatic URL Source & Engine Recognition Banner -->
+                        <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="0,8,0,8">
+                            <TextBlock x:Name="DetectedSourceText"
+                                       Text="{Binding DetectedSourceBanner}"
+                                       FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       Foreground="#1E3A8A"
+                                       AutomationProperties.Name="{Binding Loc[PreviewDetectedSourceLabel]}"/>
+                        </Border>
+
+                        <WrapPanel Margin="0,2,0,12">
+                            <Button x:Name="UrlPreviewBtn" Content="{Binding Loc[BtnPreviewContent]}" Click="UrlPreviewBtn_Click" Style="{StaticResource PrimaryButtonStyle}"/>
+                            <Button x:Name="UrlOptionsBtn" Content="{Binding Loc[BtnUrlOptions]}" Click="UrlOptionsBtn_Click"/>
                             <Button Content="{Binding Loc[BtnQuickPlayCtrlR]}" Click="UrlPlayNow_Click"/>
                             <Button Content="{Binding Loc[BtnQuickDownloadCtrlD]}" Click="UrlDownloadNow_Click" Style="{StaticResource AccentButtonStyle}"/>
                             <Button Content="{Binding Loc[BtnClearCtrlB]}" Click="UrlClear_Click"/>
                         </WrapPanel>
+
+                        <!-- Pre-Download Content Preview Panel (accessible for NVDA/JAWS) -->
+                        <Border Background="#FFFFFF" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,14"
+                                Visibility="{Binding HasUrlPreview, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[PreviewPanelHeading]}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="{Binding UrlPreviewHeader}" FontSize="14.5" FontWeight="Bold" TextWrapping="Wrap"
+                                           AutomationProperties.Name="{Binding UrlPreviewAccessibleSummary}"/>
+                                <TextBlock Text="{Binding UrlPreviewDetails}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                <TextBlock Text="{Binding UrlPreviewWarning}" FontSize="12.5" FontWeight="SemiBold" Foreground="#B91C1C" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Visibility="{Binding HasUrlPreviewWarning, Converter={StaticResource BoolToVis}}"/>
+                                <WrapPanel Margin="0,8,0,0" Visibility="{Binding UrlPreviewHasItems, Converter={StaticResource BoolToVis}}">
+                                    <Button Content="{Binding Loc[BtnPreviewChooseItems]}" Click="UrlPreviewChooseItems_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
 
                         <Border Background="#F8FAFC" BorderBrush="{StaticResource BorderBrushLight}" BorderThickness="1" CornerRadius="6" Padding="16">
                             <StackPanel>

@@ -414,7 +414,7 @@ public sealed class OptionsWindow : Window
         updStack.Children.Add(linksBorder);
         _tabControl.Items.Add(MakeTab(_loc["TabUpdates"], updStack, 5, totalTabs));
 
-        // ==================== TAB 6: WHAT'S NEW (EXACT DARE WORLD RADIO COPY COMPLETE TEXT) ====================
+        // ==================== TAB 6: WHAT'S NEW (STRICTLY RELEASE CHANGES ONLY) ====================
         var wnGrid = new Grid { Margin = new Thickness(4) };
         wnGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         wnGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -436,7 +436,7 @@ public sealed class OptionsWindow : Window
         Grid.SetRow(wnBtns, 1);
 
         var wnSplit = new Grid();
-        wnSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(200) });
+        wnSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
         wnSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         _changelogList = new ListBox { ItemsSource = _allEntries, DisplayMemberPath = nameof(ChangelogEntry.Title), Margin = new Thickness(0, 0, 10, 0) };
@@ -520,15 +520,57 @@ public sealed class OptionsWindow : Window
         dataStack.Children.Add(dataBtns);
         _tabControl.Items.Add(MakeTab(_loc["OptCatBackupData"], dataStack, 7, totalTabs));
 
-        // ==================== TAB 8: ABOUT & HELP ====================
+        // ==================== TAB 8: ABOUT & HELP (AUTHOR INFO, BIO, PRIVACY, LICENSE, ACCESSIBILITY) ====================
         var aboutStack = new StackPanel { Margin = new Thickness(4) };
         aboutStack.Children.Add(new TextBlock
         {
-            Text = $"Dare Media Downloader {_vm.AppVersion}\nAuthor: Darko Tadić ({UpdateCheckService.AuthorEmail})\nTelegram: {UpdateCheckService.AuthorTelegramUrl}\nGitHub: {UpdateCheckService.RepositoryHtmlUrl}\nLicense: GNU GPL-3.0-only",
+            Text = $"Dare Media Downloader {_vm.AppVersion} ({_vm.EditionModeDisplay})",
+            FontSize = 16,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 8)
+        });
+
+        var authorBorder = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        var authorInner = new StackPanel();
+        authorInner.Children.Add(new TextBlock { Text = _loc["AboutAuthorSectionTitle"], FontWeight = FontWeights.Bold, FontSize = 13.5, Margin = new Thickness(0, 0, 0, 4) });
+        authorInner.Children.Add(new TextBlock { Text = _loc["HelpAuthorInfo"], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        authorInner.Children.Add(new TextBlock { Text = _loc["HelpAuthorBio"], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+        authorBorder.Child = authorInner;
+        aboutStack.Children.Add(authorBorder);
+
+        var privacyBorder = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        var privacyInner = new StackPanel();
+        privacyInner.Children.Add(new TextBlock { Text = _loc["AboutPrivacyTitle"], FontWeight = FontWeights.Bold, FontSize = 13.5, Margin = new Thickness(0, 0, 0, 4) });
+        privacyInner.Children.Add(new TextBlock { Text = _loc["AboutPrivacyBody"], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        privacyInner.Children.Add(new TextBlock { Text = _loc["HelpPlatformsTitle"], FontWeight = FontWeights.Bold, FontSize = 13.5, Margin = new Thickness(0, 4, 0, 4) });
+        privacyInner.Children.Add(new TextBlock { Text = _loc["HelpPlatformsBody"], TextWrapping = TextWrapping.Wrap });
+        privacyBorder.Child = privacyInner;
+        aboutStack.Children.Add(privacyBorder);
+
+        aboutStack.Children.Add(new TextBlock
+        {
+            Text = $"{_loc["HelpLicenseInfo"]}  |  yt-dlp: {_vm.YtDlpVersion}  |  FFmpeg: {_vm.FfmpegStatus}  |  .NET: {Environment.Version}",
             TextWrapping = TextWrapping.Wrap,
-            FontSize = 13.5,
+            FontSize = 12.5,
             Margin = new Thickness(0, 0, 0, 12)
         });
+
         var aboutBtns = new WrapPanel();
         var manualBtn = new Button { Content = _loc["MenuManual"], Margin = new Thickness(0, 0, 8, 8) };
         manualBtn.Click += (_, _) => SecondaryInfoWindows.ShowManualWindow(this, _vm);
@@ -536,9 +578,12 @@ public sealed class OptionsWindow : Window
         licBtn.Click += (_, _) => { if (_vm.OpenLicenseWindowCommand.CanExecute(null)) _vm.OpenLicenseWindowCommand.Execute(null); };
         var repoBtn = new Button { Content = _loc["MenuOpenRepo"], Margin = new Thickness(0, 0, 8, 8) };
         repoBtn.Click += (_, _) => _vm.OpenInBrowserPublic(UpdateCheckService.RepositoryHtmlUrl);
+        var tgBtn = new Button { Content = "Telegram: @Dare988", Margin = new Thickness(0, 0, 8, 8) };
+        tgBtn.Click += (_, _) => _vm.OpenInBrowserPublic(UpdateCheckService.AuthorTelegramUrl);
         aboutBtns.Children.Add(manualBtn);
         aboutBtns.Children.Add(licBtn);
         aboutBtns.Children.Add(repoBtn);
+        aboutBtns.Children.Add(tgBtn);
         aboutStack.Children.Add(aboutBtns);
         _tabControl.Items.Add(MakeTab(_loc["OptCatAboutHelp"], aboutStack, 8, totalTabs));
 
@@ -563,8 +608,11 @@ public sealed class OptionsWindow : Window
         };
     }
 
-    public static string FormatSingleChangelogEntry(ChangelogEntry e) =>
-        $"{e.Title} ({e.TagName})\n{new string('=', 48)}\n{e.Body}".Trim();
+    public static string FormatSingleChangelogEntry(ChangelogEntry e)
+    {
+        var cleanBody = ChangelogService.SanitizeReleaseNotesBody(e.Body);
+        return $"{e.Title} ({e.TagName})\n{new string('=', 48)}\n{cleanBody}".Trim();
+    }
 
     public static string BuildCompleteChangelogText(IEnumerable<ChangelogEntry> entries)
     {

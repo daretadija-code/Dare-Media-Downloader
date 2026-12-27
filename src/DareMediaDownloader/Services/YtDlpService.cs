@@ -144,7 +144,12 @@ public sealed partial class YtDlpService
         return formats;
     }
 
-    public async Task<DetailedMediaInfo?> GetDetailedInfoAsync(string url, string? cookiesFile = null, int timeoutMinutes = 2, CancellationToken ct = default)
+    public async Task<DetailedMediaInfo?> GetDetailedInfoAsync(
+        string url,
+        string? cookiesFile = null,
+        int timeoutMinutes = 2,
+        CancellationToken ct = default,
+        IReadOnlyList<string>? extraArgs = null)
     {
         if (string.IsNullOrWhiteSpace(url) || !IsYtDlpAvailable()) return null;
 
@@ -153,6 +158,10 @@ public sealed partial class YtDlpService
 
         var detected = DetectUrlType(url);
         var args = new List<string> { "--dump-single-json", "--flat-playlist", "--no-warnings", "--ignore-errors", "--encoding", "utf-8" };
+        if (extraArgs != null)
+        {
+            foreach (var a in extraArgs) args.Add(a);
+        }
         AddCookiesArg(args, cookiesFile);
         args.Add(url.Trim());
 
@@ -726,7 +735,8 @@ public sealed partial class YtDlpService
     public static List<string> BuildDownloadArguments(
         DownloadItem item,
         string? ffmpegDirectory,
-        string? cookiesFile = null)
+        string? cookiesFile = null,
+        IReadOnlyList<string>? extraArgs = null)
     {
         var args = new List<string>
         {
@@ -751,6 +761,10 @@ public sealed partial class YtDlpService
         {
             args.Add("--extractor-args");
             args.Add("youtube:player_client=android_vr,tv,web_embedded");
+        }
+        else if (extraArgs != null)
+        {
+            foreach (var a in extraArgs) args.Add(a);
         }
 
         bool isMulti = item.IsPlaylist || item.IsChannel;
@@ -850,7 +864,8 @@ public sealed partial class YtDlpService
         DownloadItem item,
         string? cookiesFile,
         Action<DownloadItem>? onProgress,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyList<string>? extraArgs = null)
     {
         if (!IsYtDlpAvailable())
         {
@@ -859,7 +874,7 @@ public sealed partial class YtDlpService
         }
 
         Directory.CreateDirectory(item.TargetDirectory);
-        var args = BuildDownloadArguments(item, FfmpegDirectory, cookiesFile);
+        var args = BuildDownloadArguments(item, FfmpegDirectory, cookiesFile, extraArgs);
 
         var psi = new ProcessStartInfo
         {
@@ -1089,13 +1104,30 @@ public sealed partial class YtDlpService
 
     private static string NormalizeSourceName(string ieKey, string url)
     {
+        var detected = MediaSourceDetector.Detect(url);
+        if (detected.Engine != DownloadEngineType.Invalid &&
+            !string.IsNullOrWhiteSpace(detected.PlatformName))
+        {
+            var host = new Uri(detected.NormalizedUrl).Host.ToLowerInvariant();
+            if (host.StartsWith("www.")) host = host[4..];
+            if (!string.Equals(detected.PlatformName, host, StringComparison.OrdinalIgnoreCase))
+                return detected.PlatformName;
+        }
+
         var lower = (ieKey + " " + url).ToLowerInvariant();
         if (lower.Contains("youtube") || lower.Contains("youtu.be")) return "YouTube";
         if (lower.Contains("dailymotion")) return "Dailymotion";
         if (lower.Contains("vimeo")) return "Vimeo";
+        if (lower.Contains("tiktok")) return "TikTok";
         if (lower.Contains("facebook") || lower.Contains("fb.watch")) return "Facebook";
         if (lower.Contains("instagram")) return "Instagram";
         if (lower.Contains("twitter") || lower.Contains("x.com")) return "X (Twitter)";
+        if (lower.Contains("twitch")) return "Twitch";
+        if (lower.Contains("reddit") || lower.Contains("redd.it")) return "Reddit";
+        if (lower.Contains("bandcamp")) return "Bandcamp";
+        if (lower.Contains("mixcloud")) return "Mixcloud";
+        if (lower.Contains("rumble")) return "Rumble";
+        if (lower.Contains("odysee")) return "Odysee";
         if (lower.Contains("bbc")) return "BBC";
         if (lower.Contains("soundcloud")) return "SoundCloud";
         if (lower.Contains("archive.org")) return "Internet Archive";
